@@ -151,6 +151,12 @@ details.demo{margin-top:16px;background:var(--card);border-radius:14px;padding:1
 .cpv{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}.cpv img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px}.cpv span{display:grid;place-items:center;font-size:13px;color:var(--sub)}
 .selb .row3{display:flex;gap:8px}.selb .row3 .pri{margin-top:0;flex:1;padding:12px 8px}.selb .row3 .ghost{background:var(--card)}
 .selb .row3 .pri{white-space:nowrap;font-size:13px;padding:12px 6px}.selb .row3 .pri .ic{margin-right:3px}
+.fnum{position:absolute;top:8px;right:8px;min-width:26px;height:26px;border-radius:50%;background:var(--pk);color:var(--on);display:grid;place-items:center;font-weight:700;font-size:14px;box-shadow:0 2px 6px var(--sh);pointer-events:none}.fnum.off{background:rgba(0,0,0,.18);border:2px solid #fff;box-shadow:none}
+.ft.fsl{outline:3px solid var(--pk);outline-offset:-3px}
+.mglist{display:flex;flex-direction:column;gap:6px;margin-top:10px}.mgi{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:12px;padding:10px 12px}.mgi b{flex:1;min-width:0;overflow-wrap:anywhere}.mgi small{color:var(--sub);flex:none}
+.mgn{flex:none;width:26px;height:26px;border-radius:50%;background:var(--pk);color:var(--on);display:grid;place-items:center;font-weight:700;font-size:13px}
+.selb .fsn{margin:0 0 6px;text-align:center;font-size:12px}
+.selb .row3 .pri:disabled{opacity:.45}
 </style></head><body>
 <main id="m"></main>
 <nav id="nav"></nav>
@@ -213,8 +219,8 @@ const isUT=n=>/^タイトル無し\d+$/.test(n)||n==='(名前なし)';
 function nextUntitled(ex){const u=new Set(live().filter(x=>x.id!==ex).map(x=>(String(x.name).match(/^タイトル無し(\d+)$/)||[])[1]).filter(Boolean).map(Number));let n=1;while(u.has(n))n++;return 'タイトル無し'+n}
 const itemsGrid=(a,m)=>a.length?`<div class="grid">${a.map(i=>card(i,1)).join('')}</div>`:`<div class="empty">${m}</div>`;
 const curItems=()=>cf==='all'?live():cf==='unsorted'?live().filter(isUn):cf?live().filter(i=>inF(i,cf)):[];
-function openF(id){cf=id;selMode=false;sel.clear();render();scrollTo(0,0)}
-function backF(){const f=fById(cf);cf=(cf==='all'||cf==='unsorted'||!f)?null:f.parent;selMode=false;sel.clear();render();scrollTo(0,0)}
+function openF(id){fsMode=false;fsList=[];cf=id;selMode=false;sel.clear();render();scrollTo(0,0)}
+function backF(){fsMode=false;fsList=[];const f=fById(cf);cf=(cf==='all'||cf==='unsorted'||!f)?null:f.parent;selMode=false;sel.clear();render();scrollTo(0,0)}
 function cardTap(id){if(lpF){lpF=0;return}if(selMode){sel.has(id)?sel.delete(id):sel.add(id);if(!sel.size)selMode=false;render()}else detail(id)}
 function selOff(){selMode=false;sel.clear();render()}
 function selAll(){curItems().forEach(i=>sel.add(i.id));render()}
@@ -248,25 +254,23 @@ function dlgClose(){const d=$('#dlg');if(d)d.className=''}
 function dlgGo(){const f=dlgOk;dlgClose();if(f)f()}
 function askDel(id){confirmDlg('このグッズ情報を削除しますか？<br><small>削除すると、マイページの「ゴミ箱」に移ります。</small>',()=>{const i=items.find(x=>x.id===id);if(!i)return;i.del=Date.now();put(i);closeS();selMode=false;sel.clear();render()},'完了',1)}
 function descAll(id){return [id,...folders.filter(f=>f.parent===id).flatMap(f=>descAll(f.id))]}
-function fMenu(e,id){e.stopPropagation();const old=$('#fmn');if(old){old.remove();return}const r=e.currentTarget.getBoundingClientRect(),m=document.createElement('div');m.id='fmn';m.className='mn';m.style.cssText='position:fixed;top:'+(r.bottom+4)+'px;right:'+Math.max(8,innerWidth-r.right)+'px;min-width:150px;z-index:9';m.innerHTML=`<button class="rd" onclick="askDelF('${id}')">削除</button>`;document.body.appendChild(m);setTimeout(()=>document.addEventListener('click',()=>{const x=$('#fmn');if(x)x.remove()},{once:true}),0)}
+function fMenu(e,id){fMenuX(e,'g',id)}
 function askDelF(id){const f=fById(id);if(!f)return;confirmDlg('フォルダ「'+esc(f.name)+'」を削除しますか？<br><small>中のフォルダも一緒にゴミ箱へ移ります。入っているグッズ自体は削除されません。</small>',()=>{const ts=Date.now();desc(id).forEach(x=>{const g=fById(x);if(g){g.del=ts;g.delTop=x===id}});saveF();const c=fById(cf);if(c&&c.del)cf=null;render()},'完了',1)}
-function permF(id){const rm=new Set(descAll(id));folders=folders.filter(f=>!rm.has(f.id));items.forEach(i=>{if((i.folders||[]).some(x=>rm.has(x))){i.folders=i.folders.filter(x=>!rm.has(x));put(i)}});saveF()}
+function permF(id){permFolder('g',id)}
 function askPermF(id){confirmDlg('このフォルダを完全に削除しますか？<br><small>元に戻せません。入っていたグッズ自体は消えません。</small>',()=>{permF(id);closeS();render()},'完了',1)}
 function trashF(id){const f=fById(id);if(!f)return;const n=descAll(id).length-1,m=items.filter(i=>!i.del&&(i.folders||[]).includes(id)).length,pf=fById(f.parent),pn=pf&&pf.del?'<p class="sub" style="margin-top:10px">元の場所のフォルダもゴミ箱にあるため、復元すると、そのフォルダも一緒に戻ります。</p>':'';
   sheet(`<h2 style="margin-top:0">${ic('folder',20)} ${esc(f.name)}</h2><p class="sub">ゴミ箱の中のフォルダです。</p><div class="kv"><small>元の場所</small><div>${esc(crumb(f.parent)||'コレクション直下')}</div></div><div class="kv"><small>中のフォルダ</small><div>${n}個</div></div><div class="kv"><small>入っていたグッズ</small><div>${m}件(グッズ自体は消えていません)</div></div>${pn}<button class="pri" onclick="restoreF('${id}')">元に戻す(復元)</button><button class="pri danger" style="border:1px solid #d6456b" onclick="askPermF('${id}')">完全に削除する</button>`)}
 function toast(t){let d=$('#toast');if(!d){d=document.createElement('div');d.id='toast';document.body.appendChild(d)}d.textContent=t;d.className='on';clearTimeout(toast.t);toast.t=setTimeout(()=>{d.className=''},2800)}
 function restoreG(id){const i=items.find(x=>x.id===id);if(!i||!i.del)return;delete i.del;put(i);closeS();render();toast('グッズ情報を元に戻しました')}
-function restoreF(id){const f=fById(id);if(!f||!f.del)return;
-  const chain=[];let a=fById(f.parent);while(a&&a.del){chain.unshift(a);a=fById(a.parent)}
-  chain.forEach((A,k)=>{const nx=chain[k+1]||f;folders.forEach(c=>{if(c.parent===A.id&&c.del&&c.del===A.del&&c.id!==nx.id)c.delTop=true});delete A.del;delete A.delTop});
-  const ts=f.del,ids=descAll(id).filter(x=>{const g=fById(x);return g&&g.del===ts});ids.forEach(x=>{const g=fById(x);delete g.del;delete g.delTop});
-  saveF();closeS();render();toast('フォルダ「'+f.name+'」を元に戻しました'+(ids.length>1?'(中のフォルダ'+(ids.length-1)+'個も一緒に)':'')+(chain.length?'。元の場所のフォルダ「'+chain.map(x=>x.name).join(' › ')+'」も一緒に戻しました':''))}
+function restoreF(id){restoreFolder('g',id)}
 function setTr(t){trTab=t;render()}
-function askEmpty(sc){sc=sc||trTab;const gs=items.filter(i=>i.del),fs=folders.filter(f=>f.del&&f.delTop),ng=sc==='folder'?0:gs.length,nf=sc==='goods'?0:fs.length;if(!(ng+nf))return;
-  const nm={all:'全部',goods:'グッズ画像',folder:'フォルダ'}[sc];
-  confirmDlg('「'+nm+'」の'+(ng+nf)+'件を、すべて完全に削除しますか？<br><small>'+(sc==='all'?'ゴミ箱の中の全部が対象です。':'いま開いている「'+nm+'」の分だけが対象です(ほかの種類は消えません)。')+'この操作は元に戻せません。</small>',()=>{
-    if(sc!=='folder'){const ids=items.filter(i=>i.del).map(i=>i.id);items=items.filter(i=>!i.del);ids.forEach(id=>del(id))}
-    if(sc!=='goods'){folders.filter(f=>f.del&&f.delTop).map(f=>f.id).forEach(permF)}
+function askEmpty(sc){sc=sc||trTab;const gs=items.filter(i=>i.del),fs=folders.filter(f=>f.del&&f.delTop),cs=checks.filter(i=>i.del),cfs=cfolders.filter(f=>f.del&&f.delTop);
+  const n1=sc==='all'||sc==='goods'?gs.length:0,n2=sc==='all'||sc==='folder'?fs.length:0,n3=sc==='all'||sc==='chk'?cs.length+cfs.length:0;if(!(n1+n2+n3))return;
+  const nm={all:'全部',goods:'グッズ画像',folder:'フォルダ',chk:'チェッカー'}[sc];
+  confirmDlg('「'+nm+'」の'+(n1+n2+n3)+'件を、すべて完全に削除しますか？<br><small>'+(sc==='all'?'ゴミ箱の中の全部が対象です。':'いま開いている「'+nm+'」の分だけが対象です(ほかの種類は消えません)。')+'この操作は元に戻せません。</small>',()=>{
+    if(n1){const ids=items.filter(i=>i.del).map(i=>i.id);items=items.filter(i=>!i.del);ids.forEach(id=>del(id))}
+    if(n2){folders.filter(f=>f.del&&f.delTop).map(f=>f.id).forEach(id=>permFolder('g',id))}
+    if(n3){const ids=checks.filter(i=>i.del).map(i=>i.id);checks=checks.filter(i=>!i.del);ids.forEach(id=>del(id));cfolders.filter(f=>f.del&&f.delTop).map(f=>f.id).forEach(id=>permFolder('c',id))}
     render()},'完了',1)}
 function askPerm(id){confirmDlg('ゴミ箱から完全に削除しますか？<br><small>この操作は元に戻せません。</small>',()=>{items=items.filter(x=>x.id!==id);del(id);closeS();render()},'完了',1)}
 function dotMenu(id){const old=$('#mn');if(old){old.remove();return}const i=items.find(x=>x.id===id);if(!i)return;
@@ -291,22 +295,22 @@ col(){const sp=cf==='all'||cf==='unsorted';const f=!sp&&cf?fById(cf):null;if(cf&
   const title=sp?(cf==='all'?'全ての画像':'未選別の画像'):f?esc(f.name):'コレクション';
   const hd=`<div class="hdr"><h1>${title}</h1><div class="hacts"><button class="bell" onclick="newFolder()" aria-label="フォルダを作成">${ic('folderplus',20)}</button><button class="bell" onclick="autoMenu()" aria-label="自動でフォルダにまとめる">${ic('wand',20)}</button></div></div>`;
   const sub=k=>fCount(k.id)+'件'+(kids(k.id).length?' ・ フォルダ'+kids(k.id).length:'');
-  const tile=(id,n,t,c)=>`<div class="ftw"><button class="ft${c?' ftx':''}" onclick="openF('${id}')">${ic('folder',26)}<b>${esc(n)}</b><small>${t}</small></button>${c?'':`<button class="fdots" onclick="fMenu(event,'${id}')" aria-label="フォルダのメニュー">${ic('more',18)}</button>`}</div>`;
+  const tile=(id,n,t,c)=>{const k=fsMode&&fsSp==='g'?fsList.indexOf(id):-1;return `<div class="ftw"${c?'':` data-fid="${id}" data-sp="g"`} oncontextmenu="return false"><button class="ft${c?' ftx':''}${k>=0?' fsl':''}" onclick="${c?(fsMode?'':`openF('${id}')`):`tileTap('g','${id}')`}">${ic('folder',26)}<b>${esc(n)}</b><small>${t}</small></button>${c||fsMode?'':`<button class="fdots" onclick="fMenu(event,'${id}')" aria-label="フォルダのメニュー">${ic('more',18)}</button>`}${fsMode&&fsSp==='g'&&!c?(k>=0?`<span class="fnum">${k+1}</span>`:'<span class="fnum off"></span>'):''}</div>`};
   let body='';
   if(cf===null)body=`<p class="sub">グッズを長押しすると、まとめて選んでフォルダに入れられます。</p><div class="fg" style="margin-top:12px">${tile('all','全ての画像(グッズ情報画像)',L.length+'件',1)}${tile('unsorted','未選別の画像(グッズ情報画像)',un.length+'件',1)}${kids(null).map(k=>tile(k.id,k.name,sub(k))).join('')}</div>`;
   else if(sp)body=itemsGrid(cf==='all'?L:un,cf==='all'?'まだ登録がありません。':'未選別のグッズはありません。');
-  else{const ks=kids(cf);body=(ks.length?`<h2>フォルダ</h2><div class="fg">${ks.map(k=>tile(k.id,k.name,sub(k))).join('')}</div>`:'')+'<h2>グッズ</h2>'+itemsGrid(L.filter(i=>inF(i,cf)),'このフォルダには、まだグッズがありません。グッズを長押しして選び、「フォルダに追加・移動」から入れられます。')}
+  else{const ks=kids(cf);body=(ks.length?`<h2>フォルダ</h2><div class="fg">${ks.map(k=>tile(k.id,k.name,sub(k))).join('')}</div>`:'')+'<h2>グッズ</h2>'+itemsGrid(fOrdered('g',f,L.filter(i=>inF(i,cf))),'このフォルダには、まだグッズがありません。グッズを長押しして選び、「フォルダに追加・移動」から入れられます。')}
   const bars=selMode?`<div class="selt"><button onclick="selOff()" aria-label="選択をやめる">${ic('x',18)}</button><b>${sel.size}件を選択中</b><button class="selall" onclick="selAll()">すべて選択</button></div><div class="selb"><button class="pri" onclick="selFold()">${ic('folder',18)} フォルダに追加・移動</button></div>`:'';
-  return `${back}${hd}${body}${bars}`},
+  return `${back}${hd}${body}${bars}${fsBar('g')}`},
 chk(){const sp=ckf==='all'||ckf==='un',f=!sp&&ckf?ckBy(ckf):null;if(ckf&&!sp&&!f)ckf=null;
   const back=ckf===null?'':`<button class="bk" onclick="ckBack()">‹ ${sp||!f||!f.parent?'チェッカー':esc((ckBy(f.parent)||{}).name||'')}</button>`;
   const title=sp?(ckf==='all'?'全てのチェック項目':'未分類'):f?esc(f.name):'チェッカー';
   const hd=`<div class="hdr"><h1>${title}</h1><div class="hacts"><button class="bell" onclick="ckAddSheet()" aria-label="チェック項目を追加">${ic('plus',20)}</button><button class="bell" onclick="ckFnSheet()" aria-label="フォルダを作成">${ic('folderplus',20)}</button></div></div>`;
   const sub=k=>{const c=ckCount(k.id);return '持ってる '+c[0]+'/'+c[1]+(ckKids(k.id).length?' ・ フォルダ'+ckKids(k.id).length:'')};
-  const tile=(id,n,t,c)=>`<div class="ftw"><button class="ft${c?' ftx':''}" onclick="ckOpen('${id}')">${ic('folder',26)}<b>${esc(n)}</b><small>${t}</small></button>${c?'':`<button class="fdots" onclick="ckFMenu(event,'${id}')" aria-label="フォルダのメニュー">${ic('more',18)}</button>`}</div>`;
+  const tile=(id,n,t,c)=>{const k=fsMode&&fsSp==='c'?fsList.indexOf(id):-1;return `<div class="ftw"${c?'':` data-fid="${id}" data-sp="c"`} oncontextmenu="return false"><button class="ft${c?' ftx':''}${k>=0?' fsl':''}" onclick="${c?(fsMode?'':`ckOpen('${id}')`):`tileTap('c','${id}')`}">${ic('folder',26)}<b>${esc(n)}</b><small>${t}</small></button>${c||fsMode?'':`<button class="fdots" onclick="ckFMenu(event,'${id}')" aria-label="フォルダのメニュー">${ic('more',18)}</button>`}${fsMode&&fsSp==='c'&&!c?(k>=0?`<span class="fnum">${k+1}</span>`:'<span class="fnum off"></span>'):''}</div>`};
   let body='';
-  if(ckf===null){const o=checks.filter(i=>i.own).length;
-    body=checks.length?`<p class="sub">持っているものを、タップで切り替えられます。長押しで、まとめて選べます。</p><div class="fg" style="margin-top:12px">${tile('all','全てのチェック項目','持ってる '+o+'/'+checks.length,1)}${tile('un','未分類','持ってる '+checks.filter(ckUn).filter(i=>i.own).length+'/'+checks.filter(ckUn).length,1)}${ckKids(null).map(k=>tile(k.id,k.name,sub(k))).join('')}</div>`
+  if(ckf===null){const o=ckLive().filter(i=>i.own).length;
+    body=(ckLive().length||ckKids(null).length)?`<p class="sub">持っているものを、タップで切り替えられます。長押しで、まとめて選べます。</p><div class="fg" style="margin-top:12px">${tile('all','全てのチェック項目','持ってる '+o+'/'+ckLive().length,1)}${tile('un','未分類','持ってる '+ckLive().filter(ckUn).filter(i=>i.own).length+'/'+ckLive().filter(ckUn).length,1)}${ckKids(null).map(k=>tile(k.id,k.name,sub(k))).join('')}</div>`
     :`<div class="empty" style="text-align:left;margin-top:12px"><b>チェッカーの使い方</b><br>① 右上の「＋」で、持っているか確認したいグッズを登録します。写真でも、名前だけでも作れます。<br>② 登録した項目をタップすると、「持ってない(灰色)」と「持ってる(色つき)」が切り替わります。<br>③ 項目を長押しすると、まとめて選んで、フォルダに分けられます。</div><button class="pri" onclick="ckAddSheet()">${ic('plus',18)} 最初の項目を追加する</button>`}
   else{const L=ckList(),own=L.filter(i=>i.own).length,pct=L.length?Math.round(own/L.length*100):0,shown=cflt==='yes'?L.filter(i=>i.own):cflt==='no'?L.filter(i=>!i.own):L,ks=sp?[]:ckKids(ckf);
     body=(ks.length?`<h2>フォルダ</h2><div class="fg">${ks.map(k=>tile(k.id,k.name,sub(k))).join('')}</div><h2>チェック項目</h2>`:'')
@@ -314,7 +318,7 @@ chk(){const sp=ckf==='all'||ckf==='un',f=!sp&&ckf?ckBy(ckf):null;if(ckf&&!sp&&!f
       +`<div class="chips"><button class="${cflt==='all'?'on':''}" onclick="ckFlt('all')">すべて(${L.length})</button><button class="${cflt==='no'?'on':''}" onclick="ckFlt('no')">持ってない(${L.length-own})</button><button class="${cflt==='yes'?'on':''}" onclick="ckFlt('yes')">持ってる(${own})</button></div>`
       +(shown.length?`<div class="cgrid">${shown.map(ckTile).join('')}</div>`:`<div class="empty">${L.length?'この条件に合う項目はありません。':'まだ項目がありません。右上の「＋」から追加できます。'}</div>`)}
   const bars=ckSelMode?`<div class="selt"><button onclick="ckOff()" aria-label="選択をやめる">${ic('x',18)}</button><b>${ckSel.size}件を選択中</b><button class="selall" onclick="ckAll()">すべて選択</button></div><div class="selb"><div class="row3"><button class="pri" onclick="ckFd([...ckSel])">${ic('folder',18)} フォルダ</button>${ckSel.size===1?`<button class="pri ghost" onclick="ckEditSel()">${ic('edit',18)} 編集</button>`:''}<button class="pri danger" style="border:1px solid #d6456b" onclick="ckAskDel()">${ic('trash',18)} 削除</button></div></div>`:'';
-  return `${back}${hd}${body}${bars}`},
+  return `${back}${hd}${body}${bars}${fsBar('c')}`},
 friends(){const back=`<button class="bk" onclick="go('me')">‹ マイページ</button>`;
   if(!FS.me)return `${back}<h1>フレンド</h1><p class="sub">ログインすると、自分のユーザーIDが発行されて、フレンドを追加できます。</p><div class="empty" style="margin-top:14px;text-align:left"><b>デモモードです</b><br>いまは、この端末の中だけで動く、お試し版です。本物のフレンド機能(ほかの人との申請・承認)には、サーバーとGoogleログインの設定が必要です。</div><button class="pri" onclick="friendsLogin()">Googleでログイン(デモ)</button>`;
   const L=FS.l,m=FS.me;
@@ -333,12 +337,16 @@ friends(){const back=`<button class="bk" onclick="go('me')">‹ マイページ<
   <p class="sub" style="margin-top:14px">フレンドになった相手とは、あとで、グッズ情報を共有できるようになります(共有機能は準備中です)。</p>
   <details class="demo"><summary>デモ用の操作(お試し用)</summary><p class="sub" style="margin-top:8px">本物の機能では、相手の操作は、相手のスマホから行われます。ここでは、その動きをまねできます。</p><div class="row2"><button class="sm gh" onclick="demoAct('incoming')">相手から申請が届く</button><button class="sm gh" onclick="demoAct('accept')">送った申請を相手が承認</button><button class="sm gh" onclick="demoAct('reset')">デモのデータを消す</button></div></details>
   <button class="pri ghost" onclick="friendsLogout()">ログアウト</button>`},
-trash(){const gs=items.filter(i=>i.del),fs=folders.filter(f=>f.del&&f.delTop),T=trTab;
-  const rows=[...(T!=='folder'?gs.map(i=>({d:i.del,i})):[]),...(T!=='goods'?fs.map(f=>({d:f.del,f})):[])].sort((a,b)=>b.d-a.d);
-  const tabs=[['all','全部',gs.length+fs.length],['goods','グッズ画像',gs.length],['folder','フォルダ',fs.length]];
-  const lbl={all:'ゴミ箱の中をすべて',goods:'グッズ画像をすべて',folder:'フォルダをすべて'}[T];
-  const row=r=>r.i?`<div class="hitw"><button class="hit" onclick="detail('${r.i.id}')">${r.i.img?`<img src="${r.i.img}" alt="">`:`<div class="ph">${ic('gift',22)}</div>`}<div><b>${esc(r.i.work)||'作品名なし'}</b></div></button><button class="rst" onclick="restoreG('${r.i.id}')">復元</button></div>`:`<div class="hitw"><button class="hit" onclick="trashF('${r.f.id}')"><div class="ph">${ic('folder',22)}</div><div><b>${esc(r.f.name)}</b><small class="sub">フォルダ ・ 中のフォルダ${descAll(r.f.id).length-1}個</small></div></button><button class="rst" onclick="restoreF('${r.f.id}')">復元</button></div>`;
-  return `<button class="bk" onclick="go('me')">‹ マイページ</button><h1>ゴミ箱</h1><p class="sub">削除したグッズ情報・フォルダは、ここにだけ残ります。ここから削除すると完全に消えて、元に戻せません。</p><div class="trt">${tabs.map(([k,n,c])=>`<button class="${T===k?'on':''}" onclick="setTr('${k}')">${n}(${c})</button>`).join('')}</div>${rows.length?`<button class="pri danger" style="margin:6px 0 12px;border:1px solid #d6456b" onclick="askEmpty('${T}')">${ic('trash',18)} ${lbl}完全に削除(${rows.length}件)</button>`:''}${rows.length?rows.map(row).join(''):'<div class="empty">ここには何もありません。</div>'}`},
+trash(){const gs=items.filter(i=>i.del),fs=folders.filter(f=>f.del&&f.delTop),cs=checks.filter(i=>i.del),cfs=cfolders.filter(f=>f.del&&f.delTop),T=trTab;
+  const rows=[...(T==='all'||T==='goods'?gs.map(i=>({d:i.del,i})):[]),...(T==='all'||T==='folder'?fs.map(f=>({d:f.del,f})):[]),...(T==='all'||T==='chk'?cs.map(c=>({d:c.del,c})):[]),...(T==='all'||T==='chk'?cfs.map(k=>({d:k.del,k})):[])].sort((a,b)=>b.d-a.d);
+  const tabs=[['all','全部',gs.length+fs.length+cs.length+cfs.length],['goods','グッズ画像',gs.length],['folder','フォルダ',fs.length],['chk','チェッカー',cs.length+cfs.length]];
+  const lbl={all:'ゴミ箱の中をすべて',goods:'グッズ画像をすべて',folder:'フォルダをすべて',chk:'チェッカーをすべて'}[T];
+  const thumb=(img,icn)=>img?`<img src="${img}" alt="">`:`<div class="ph">${ic(icn,22)}</div>`;
+  const row=r=>r.i?`<div class="hitw"><button class="hit" onclick="detail('${r.i.id}')">${thumb(r.i.img,'gift')}<div><b>${esc(r.i.work)||'作品名なし'}</b></div></button><button class="rst" onclick="restoreG('${r.i.id}')">復元</button></div>`
+   :r.f?`<div class="hitw"><button class="hit" onclick="trashF('${r.f.id}')">${thumb('','folder')}<div><b>${esc(r.f.name)}</b><small class="sub">フォルダ ・ 中のフォルダ${descAll(r.f.id).length-1}個</small></div></button><button class="rst" onclick="restoreF('${r.f.id}')">復元</button></div>`
+   :r.c?`<div class="hitw"><button class="hit" onclick="ckTrashItem('${r.c.id}')">${thumb(r.c.img,'gift')}<div><b>${esc(ckName(r.c))}</b><small class="sub">チェッカーの項目</small></div></button><button class="rst" onclick="ckRestore('${r.c.id}')">復元</button></div>`
+   :`<div class="hitw"><button class="hit" onclick="ckTrashF('${r.k.id}')">${thumb('','folder')}<div><b>${esc(r.k.name)}</b><small class="sub">チェッカーのフォルダ ・ 中のフォルダ${spDescAll('c',r.k.id).length-1}個</small></div></button><button class="rst" onclick="ckRestoreF('${r.k.id}')">復元</button></div>`;
+  return `<button class="bk" onclick="go('me')">‹ マイページ</button><h1>ゴミ箱</h1><p class="sub">削除したグッズ情報・チェック項目・フォルダは、ここにだけ残ります。ここから削除すると完全に消えて、元に戻せません。</p><div class="trt">${tabs.map(([k,n,c])=>`<button class="${T===k?'on':''}" onclick="setTr('${k}')">${n}(${c})</button>`).join('')}</div>${rows.length?`<button class="pri danger" style="margin:6px 0 12px;border:1px solid #d6456b" onclick="askEmpty('${T}')">${ic('trash',18)} ${lbl}完全に削除(${rows.length}件)</button>`:''}${rows.length?rows.map(row).join(''):'<div class="empty">ここには何もありません。</div>'}`},
 wish(){return `<div class="hdr"><h1>購入予定リスト</h1><button class="bell" onclick="pickSheet('wish')" aria-label="購入予定を追加">${ic('plus',20)}</button></div><p class="sub">欲しいグッズをチェック。買ったらタップして所持に移せます。</p><div style="height:12px"></div>${list(wish(),'購入予定はありません。<br>右上の＋から、写真を撮るか画像を選んで追加できます。')}`},
 theme(){return `<button class="bk" onclick="go('me')">‹ マイページ</button><h1>テーマ</h1><p class="sub">アプリ全体の色合いを選べます。選んだら「適用」を押してください。</p><div class="swg">${T.map((t,i)=>`<button class="sw ${pend===i?'on':''}" onclick="pickT(${i})" aria-pressed="${pend===i}"><i style="background:${t.sw||pal(t,isDark()).pk};color:${t.sw==='#fff'?'#333':pal(t,isDark()).on}">${pend===i?ic('check',20):''}</i><span>${t.n}${cur===i?'<br>(使用中)':''}</span></button>`).join('')}</div><button class="pri" onclick="applyBtn()" ${pend===cur?'disabled':''}>適用</button>`},
 notice(){return `<button class="bk" onclick="go('me')">‹ マイページ</button><h1>お知らせ</h1><div class="empty">お知らせはありません。<br>アプリの更新情報などが届くと、ここに表示されます。</div>`},
@@ -346,10 +354,10 @@ acc(){return `<button class="bk" onclick="openSet()">‹ 設定</button><h1>ア�
 set(){const o=[['auto','端末に合わせる','スマホの設定に合わせて切り替わります。'],['light','ライトモード','明るい配色で表示します。'],['dark','ダークモード','暗い配色で表示します。']];
 return `<button class="bk" onclick="go('me')">‹ マイページ</button><h1>設定</h1><button class="rb" onclick="go('acc')"><span>${ic('user',20)} アカウント</span><small>›</small></button><h2>表示モード</h2>${o.map(([k,n,d])=>`<button class="rb" onclick="pickM('${k}')" aria-pressed="${pm===k}"><span>${n}${mode===k?'(使用中)':''}<br><small>${d}</small></span><b style="color:var(--ac)">${pm===k?ic('check',20):''}</b></button>`).join('')}<p class="sub" style="margin:10px 0 0">ライトはパステル、ダークはダスティな色合いになります。白と黒のテーマは変わりません。</p><button class="pri" onclick="applyMode()" ${pm===mode?'disabled':''}>適用</button>`},
 find(){return `<h1>検索</h1><textarea id="q" class="ta" rows="1" placeholder="商品名・キャラ名・作品名など" oninput="ag(this);doFind(this.value)" onkeydown="if(event.key==='Enter')event.preventDefault()"></textarea><div id="sr" style="margin-top:12px"></div>`},
-me(){return `<div class="hdr"><h1>マイページ</h1><button class="bell" onclick="go('notice')" aria-label="お知らせ">${ic('bell',20)}</button></div><div class="st"><div><small>全グッズ</small><b>${items.length}</b><u>件</u></div></div><button class="rb" onclick="go('friends')"><span>${ic('users',20)} フレンド</span><small>${FS.l.incoming.length?'申請'+FS.l.incoming.length+'件 ':''}›</small></button><button class="rb" onclick="openTheme()"><span>${ic('palette',20)} テーマ</span><small>${T[cur].n} ›</small></button><button class="rb" onclick="openSet()"><span>${ic('gear',20)} 設定</span><small>表示モード ›</small></button><button class="rb" onclick="go('trash')"><span>${ic('trash',20)} ゴミ箱</span><small>${items.filter(i=>i.del).length+folders.filter(f=>f.del&&f.delTop).length}件 ›</small></button><div class="empty">${db?'データはこの端末のブラウザに保存されています。':'この環境では保存できないため、閉じるとデータが消えます。'}<br>バックアップ機能は今後追加予定です。</div><p class="sub" style="text-align:center;margin-top:16px">バージョン ${APP_VER}</p>`}
+me(){return `<div class="hdr"><h1>マイページ</h1><button class="bell" onclick="go('notice')" aria-label="お知らせ">${ic('bell',20)}</button></div><div class="st"><div><small>全グッズ</small><b>${items.length}</b><u>件</u></div></div><button class="rb" onclick="go('friends')"><span>${ic('users',20)} フレンド</span><small>${FS.l.incoming.length?'申請'+FS.l.incoming.length+'件 ':''}›</small></button><button class="rb" onclick="openTheme()"><span>${ic('palette',20)} テーマ</span><small>${T[cur].n} ›</small></button><button class="rb" onclick="openSet()"><span>${ic('gear',20)} 設定</span><small>表示モード ›</small></button><button class="rb" onclick="go('trash')"><span>${ic('trash',20)} ゴミ箱</span><small>${items.filter(i=>i.del).length+folders.filter(f=>f.del&&f.delTop).length+checks.filter(i=>i.del).length+cfolders.filter(f=>f.del&&f.delTop).length}件 ›</small></button><div class="empty">${db?'データはこの端末のブラウザに保存されています。':'この環境では保存できないため、閉じるとデータが消えます。'}<br>バックアップ機能は今後追加予定です。</div><p class="sub" style="text-align:center;margin-top:16px">バージョン ${APP_VER}</p>`}
 };
 function doFind(v){v=v.trim().toLowerCase();const r=v?live().filter(i=>[i.name,i.work,i.chara,i.genre,i.shop,i.period,i.price,i.size,i.memo].join(' ').toLowerCase().includes(v)):[];$('#sr').innerHTML=v?list(r,'見つかりませんでした。'):''}
-function go(v){view=v;flt='';if(v==='trash')trTab='all';if(v==='friends'){FS.res=undefined;FS.q='';friendsLoad()}if(v==='col'){cf=null;selMode=false;sel.clear();ckf=null;ckSelMode=false;ckSel.clear()}render();scrollTo(0,0)}
+function go(v){view=v;flt='';if(v==='trash')trTab='all';if(v==='friends'){FS.res=undefined;FS.q='';friendsLoad()}if(v==='col'){cf=null;selMode=false;sel.clear();ckf=null;ckSelMode=false;ckSel.clear();fsMode=false;fsList=[]}render();scrollTo(0,0)}
 function render(){
   $('#m').innerHTML=view==='col'?pagerHTML():V[view]();if(view==='col')pgSetup();
   const t=[['home','home','ホーム'],['col','folder','コレクション'],['cam','camera',''],['wish','bag','購入予定'],['me','user','マイページ']];
@@ -615,15 +623,15 @@ async function demoAct(k){if(k==='reset'){confirmDlg('デモのデータをす�
 let checks=[],cfolders=[],ckf=null,ckSelMode=false,ckSel=new Set(),cflt='all',ckTo='',pgn=0,ckImgs=[],ckIds=[],ckEImg=null,pgT=0;
 function ckLoadF(){try{cfolders=JSON.parse(localStorage.getItem('oshi-cfolders')||'[]')}catch(e){cfolders=[]}}
 function ckSaveF(){try{localStorage.setItem('oshi-cfolders',JSON.stringify(cfolders))}catch(e){}}
-const ckKids=p=>cfolders.filter(f=>f.parent===p),ckBy=id=>cfolders.find(f=>f.id===id),ckIn=(i,id)=>(i.folders||[]).includes(id),ckUn=i=>!(i.folders||[]).some(id=>ckBy(id));
+const ckKids=p=>cfolders.filter(f=>f.parent===p&&!f.del),ckBy=id=>cfolders.find(f=>f.id===id),ckIn=(i,id)=>(i.folders||[]).includes(id),ckUn=i=>!(i.folders||[]).some(id=>{const f=ckBy(id);return f&&!f.del}),ckLive=()=>checks.filter(i=>!i.del);
 function ckDesc(id){const r=[id];ckKids(id).forEach(k=>r.push(...ckDesc(k.id)));return r}
-function ckCount(id){const d=new Set(ckDesc(id)),a=checks.filter(i=>(i.folders||[]).some(x=>d.has(x)));return[a.filter(i=>i.own).length,a.length]}
+function ckCount(id){const d=new Set(ckDesc(id)),a=ckLive().filter(i=>(i.folders||[]).some(x=>d.has(x)));return[a.filter(i=>i.own).length,a.length]}
 function ckFlat(p=null,d=0){return ckKids(p).flatMap(f=>[{f,d},...ckFlat(f.id,d+1)])}
-const ckList=()=>ckf==='all'?checks:ckf==='un'?checks.filter(ckUn):ckf?checks.filter(i=>ckIn(i,ckf)):[];
+const ckList=()=>ckf==='all'?ckLive():ckf==='un'?ckLive().filter(ckUn):ckf?fOrdered('c',ckBy(ckf),ckLive().filter(i=>ckIn(i,ckf))):[];
 const ckName=i=>i.name||'名前なし';
 function ckRender(){const e=$('#pg2');if(e)e.innerHTML=V.chk();else render()}
-function ckOpen(id){ckf=id;ckSelMode=false;ckSel.clear();cflt='all';ckRender();scrollTo(0,0)}
-function ckBack(){const f=ckBy(ckf);ckf=(ckf==='all'||ckf==='un'||!f)?null:f.parent;ckSelMode=false;ckSel.clear();ckRender();scrollTo(0,0)}
+function ckOpen(id){fsMode=false;fsList=[];ckf=id;ckSelMode=false;ckSel.clear();cflt='all';ckRender();scrollTo(0,0)}
+function ckBack(){fsMode=false;fsList=[];const f=ckBy(ckf);ckf=(ckf==='all'||ckf==='un'||!f)?null:f.parent;ckSelMode=false;ckSel.clear();ckRender();scrollTo(0,0)}
 function ckFlt(k){cflt=k;ckRender()}
 function ckOff(){ckSelMode=false;ckSel.clear();ckRender()}
 function ckAll(){ckList().forEach(i=>ckSel.add(i.id));ckRender()}
@@ -644,7 +652,7 @@ function ckSaveNames(){const ls=($('#ckl').value||'').split(/\n/).map(x=>x.trim(
 function ckEdit(id){const i=checks.find(x=>x.id===id);if(!i)return;ckEImg=undefined;sheet(`<h2 style="margin-top:0">チェック項目を編集</h2><div id="cke">${i.img?`<img class="pv" src="${i.img}" alt="">`:''}</div><label class="btn ghost">${ic('image',18)} 画像を${i.img?'変える':'つける'}<input type="file" accept="image/*" hidden onchange="ckEditPick(this.files[0])"></label>${i.img?`<button class="btn ghost" onclick="ckEImg='';$('#cke').innerHTML=''">画像を外す</button>`:''}<label class="f fl" for="ckn"><span>名前</span><span id="c-ckn">0/100</span></label><textarea id="ckn" class="ta" rows="1" maxlength="100" oninput="ag(this)" onkeydown="if(event.key==='Enter')event.preventDefault()">${esc(i.name)}</textarea><label class="f"><input type="checkbox" id="cko"${i.own?' checked':''}> 「持ってる」</label><button class="pri" onclick="ckSaveEdit('${i.id}')">保存する</button><button class="pri ghost" onclick="closeS()">キャンセル</button>`);const t=$('#ckn');if(t)ag(t)}
 async function ckEditPick(f){if(!f)return;try{ckEImg=await ckImg(f);$('#cke').innerHTML=`<img class="pv" src="${ckEImg}" alt="">`}catch(e){toast('画像を読み込めませんでした')}}
 function ckSaveEdit(id){const i=checks.find(x=>x.id===id);if(!i)return;i.name=$('#ckn').value.trim();i.own=$('#cko').checked;if(ckEImg!==undefined)i.img=ckEImg;put(i);ckEImg=undefined;closeS();ckOff();toast('保存しました')}
-function ckAskDel(){const ids=[...ckSel];if(!ids.length)return;confirmDlg(ids.length+'件のチェック項目を削除しますか？<br><small>この操作は元に戻せません。</small>',()=>{checks=checks.filter(x=>!ids.includes(x.id));ids.forEach(id=>del(id));ckSelMode=false;ckSel.clear();ckRender();toast('削除しました')},'完了',1)}
+function ckAskDel(){const ids=[...ckSel];if(!ids.length)return;confirmDlg(ids.length+'件のチェック項目を削除しますか？<br><small>削除すると、マイページの「ゴミ箱」に移ります。</small>',()=>{const t=Date.now();ids.forEach(id=>{const i=checks.find(x=>x.id===id);if(i){i.del=t;put(i)}});ckSelMode=false;ckSel.clear();ckRender();toast('ゴミ箱に移しました')},'完了',1)}
 function ckEditSel(){const ids=[...ckSel];if(ids.length===1)ckEdit(ids[0])}
 /* フォルダ */
 function ckFnSheet(){sheet(`<h2 style="margin-top:0">新しいフォルダ</h2><label class="f fl" for="ckfn"><span>フォルダ名</span><span id="c-ckfn">0/50</span></label><textarea id="ckfn" class="ta" rows="1" maxlength="50" placeholder="例:星のしずく、2025年のくじ(空でも作成できます)" oninput="ag(this)" onkeydown="if(event.key==='Enter')event.preventDefault()"></textarea><p class="sub" style="margin-top:6px">${ckCurFolder().length?'いま開いているフォルダの中に作ります。':'いちばん上の階層に作ります。'}名前は空でも作れます。</p><button class="pri" onclick="ckMake('')">作成</button><button class="pri ghost" onclick="closeS()">キャンセル</button>`)}
@@ -657,15 +665,65 @@ function ckFdOpen(){sheet(`<h2 style="margin-top:0">フォルダに追加・移�
 function ckFdNew(){sheet(`<h2 style="margin-top:0">新しいフォルダ</h2><label class="f fl" for="ckfn"><span>フォルダ名</span><span id="c-ckfn">0/50</span></label><textarea id="ckfn" class="ta" rows="1" maxlength="50" placeholder="空でも作成できます" oninput="ag(this)" onkeydown="if(event.key==='Enter')event.preventDefault()"></textarea><button class="pri" onclick="ckMake('fd')">作成して追加</button><button class="pri ghost" onclick="ckFdOpen()">キャンセル</button>`)}
 function ckFdTog(fid){const its=ckIdsItems(),all=its.length&&its.every(i=>ckIn(i,fid));its.forEach(i=>{const a=i.folders||[];i.folders=all?a.filter(x=>x!==fid):[...new Set([...a,fid])];put(i)});const L=$('#ckfdl');if(L){const y=L.scrollTop;L.innerHTML=ckFdHTML();L.scrollTop=y}}
 function ckFdDone(){closeS();ckSelMode=false;ckSel.clear();ckRender()}
-function ckFMenu(e,id){e.stopPropagation();const old=$('#fmn');if(old){old.remove();return}const r=e.currentTarget.getBoundingClientRect(),m=document.createElement('div');m.id='fmn';m.className='mn';m.style.cssText='position:fixed;top:'+(r.bottom+4)+'px;right:'+Math.max(8,innerWidth-r.right)+'px;min-width:150px;z-index:9';m.innerHTML=`<button class="rd" onclick="ckAskDelF('${id}')">削除</button>`;document.body.appendChild(m);setTimeout(()=>document.addEventListener('click',()=>{const x=$('#fmn');if(x)x.remove()},{once:true}),0)}
-function ckAskDelF(id){const f=ckBy(id);if(!f)return;confirmDlg('フォルダ「'+esc(f.name)+'」を削除しますか？<br><small>中のフォルダも一緒に消えます。入っているチェック項目自体は消えません。</small>',()=>{const rm=new Set(ckDesc(id));cfolders=cfolders.filter(x=>!rm.has(x.id));checks.forEach(i=>{if((i.folders||[]).some(x=>rm.has(x))){i.folders=i.folders.filter(x=>!rm.has(x));put(i)}});ckSaveF();if(ckf&&!ckBy(ckf)&&ckf!=='all'&&ckf!=='un')ckf=null;ckRender();toast('フォルダを削除しました')},'完了',1)}
+function ckFMenu(e,id){fMenuX(e,'c',id)}
+function ckAskDelF(id){const f=ckBy(id);if(!f)return;confirmDlg('フォルダ「'+esc(f.name)+'」を削除しますか？<br><small>中のフォルダも一緒にゴミ箱へ移ります。入っているチェック項目自体は消えません。</small>',()=>{const ts=Date.now();ckDesc(id).forEach(x=>{const g=ckBy(x);if(g){g.del=ts;g.delTop=x===id}});ckSaveF();const c=ckBy(ckf);if(c&&c.del)ckf=null;ckRender();toast('ゴミ箱に移しました')},'完了',1)}
 /* 左右に切り替えるページ(コレクション / チェッカー) */
 function pagerHTML(){return `<div class="pgtabs"><button class="${pgn===0?'on':''}" onclick="pgGo(0)">コレクション</button><button class="${pgn===1?'on':''}" onclick="pgGo(1)">チェッカー</button></div><div class="pgw" id="pgw"><div class="pg" id="pg1">${V.col()}</div><div class="pg" id="pg2">${V.chk()}</div></div>`}
 function pgTabs(){document.querySelectorAll('.pgtabs button').forEach((b,i)=>b.classList.toggle('on',i===pgn));try{localStorage.setItem('oshi-pg',pgn)}catch(e){}}
-function pgReset(){const had=selMode||ckSelMode;selMode=false;sel.clear();ckSelMode=false;ckSel.clear();if(had)render()}
+function pgReset(){const had=selMode||ckSelMode||fsMode;selMode=false;sel.clear();ckSelMode=false;ckSel.clear();fsMode=false;fsList=[];if(had)render()}
 function pgGo(n){pgn=n;pgReset();pgTabs();const w=$('#pgw');if(w)w.scrollTo({left:n*w.clientWidth,behavior:'smooth'});scrollTo(0,0)}
 function pgSetup(){const w=$('#pgw');if(!w)return;w.scrollLeft=pgn*w.clientWidth;w.addEventListener('scroll',()=>{clearTimeout(pgT);pgT=setTimeout(()=>{const n=Math.round(w.scrollLeft/w.clientWidth);if(n!==pgn){pgn=n;pgTabs();pgReset()}},90)},{passive:true})}
-const APP_VER='v1.18(11/20 チェッカー)';
+/* ---- フォルダ共通(名前変更・コピー・まとめて合わせる・ゴミ箱) ---- */
+let fsMode=false,fsSp='g',fsList=[];
+document.addEventListener('pointerdown',()=>{lpF=0},true);
+const spF=sp=>sp==='g'?folders:cfolders,spI=sp=>sp==='g'?items:checks,spSave=sp=>sp==='g'?saveF():ckSaveF(),spBy=(sp,id)=>spF(sp).find(f=>f.id===id),spKids=(sp,p)=>spF(sp).filter(f=>f.parent===p&&!f.del);
+const spCur=sp=>sp==='g'?(cf&&cf!=='all'&&cf!=='unsorted'&&fById(cf)?cf:null):(ckf&&ckf!=='all'&&ckf!=='un'&&ckBy(ckf)?ckf:null);
+const spRend=sp=>sp==='g'?render():ckRender();
+const spDescAll=(sp,id)=>[id,...spF(sp).filter(f=>f.parent===id).flatMap(f=>spDescAll(sp,f.id))];
+function fOrdered(sp,f,list){const o=(f&&f.ord)||[],idx=new Map(o.map((x,k)=>[x,k]));return [...list].sort((a,b)=>(idx.has(a.id)?idx.get(a.id):1e9)-(idx.has(b.id)?idx.get(b.id):1e9))}
+function fItemsOf(sp,fid){const out=[],seen=new Set(),walk=id=>{const f=spBy(sp,id);fOrdered(sp,f,spI(sp).filter(i=>!i.del&&(i.folders||[]).includes(id))).forEach(i=>{if(!seen.has(i.id)){seen.add(i.id);out.push(i)}});spKids(sp,id).forEach(k=>walk(k.id))};walk(fid);return out}
+const untitledF=sp=>sp==='g'?nextUntitledF():ckNextUntitled();
+/* 名前の変更 */
+function fRenSheet(sp,id){const f=spBy(sp,id);if(!f)return;sheet(`<h2 style="margin-top:0">フォルダ名を変更</h2><label class="f fl" for="frn"><span>フォルダ名</span><span id="c-frn">0/50</span></label><textarea id="frn" class="ta" rows="1" maxlength="50" oninput="ag(this)" onkeydown="if(event.key==='Enter')event.preventDefault()">${esc(f.name)}</textarea><button class="pri" onclick="fRenDo('${sp}','${id}')">保存</button><button class="pri ghost" onclick="closeS()">キャンセル</button>`);const t=$('#frn');if(t){ag(t);t.focus()}}
+function fRenDo(sp,id){const f=spBy(sp,id);if(!f)return;const n=($('#frn').value||'').trim();if(!n){toast('フォルダ名を入力してください');return}f.name=n;spSave(sp);closeS();spRend(sp);toast('名前を変更しました')}
+/* コピー(中のフォルダと、グッズの入れ方まで、そっくり) */
+function fCopy(sp,id){const f=spBy(sp,id);if(!f)return;const ids=spDescAll(sp,id).filter(x=>{const g=spBy(sp,x);return g&&!g.del}),map={},now=Date.now();ids.forEach(x=>{map[x]=uid()});
+  ids.forEach((x,k)=>{const o=spBy(sp,x),n={id:map[x],name:x===id?o.name+'のコピー':o.name,parent:x===id?o.parent:map[o.parent],at:now+k};if(o.ord)n.ord=[...o.ord];spF(sp).push(n)});
+  spI(sp).forEach(i=>{const a=i.folders||[],add=a.filter(y=>map[y]).map(y=>map[y]);if(add.length){i.folders=[...a,...add];put(i)}});
+  spSave(sp);spRend(sp);toast('「'+f.name+'」をコピーしました')}
+/* 選んだ順に、まとめて合わせる */
+function fsStart(sp,id){if(selMode||ckSelMode)return;fsMode=true;fsSp=sp;fsList=id?[id]:[];spRend(sp)}
+function fsTap(sp,id){if(lpF){lpF=0;return}const k=fsList.indexOf(id);if(k>=0)fsList.splice(k,1);else fsList.push(id);if(!fsList.length)fsMode=false;spRend(sp)}
+function fsOff(){const sp=fsSp;fsMode=false;fsList=[];spRend(sp)}
+function tileTap(sp,id){if(lpF){lpF=0;return}if(fsMode&&fsSp===sp)fsTap(sp,id);else if(!fsMode)(sp==='g'?openF(id):ckOpen(id))}
+const fsBar=sp=>fsMode&&fsSp===sp?`<div class="selt"><button onclick="fsOff()" aria-label="選択をやめる">${ic('x',18)}</button><b>フォルダを${fsList.length}件選択中</b><span style="width:34px"></span></div><div class="selb"><p class="sub fsn">${fsList.length<2?'あと1つ以上、フォルダを選んでください。':'選んだ順(1、2、…)に、上から並びます。'}</p><div class="row3"><button class="pri" ${fsList.length>=2?'':'disabled'} onclick="fMergeSheet()">${ic('folderplus',18)} まとめて合わせる</button>${fsList.length===1?`<button class="pri ghost" onclick="fCopy('${sp}','${fsList[0]}');fsOff()">${ic('copy',18)} コピー</button>`:''}</div></div>`:'';
+function fMergeData(){const sp=fsSp,fs=fsList.map(id=>spBy(sp,id)).filter(Boolean),seen=new Set(),all=[];fs.forEach(f=>fItemsOf(sp,f.id).forEach(i=>{if(!seen.has(i.id)){seen.add(i.id);all.push(i)}}));return{sp,fs,all}}
+function fMergeSheet(){const{sp,fs,all}=fMergeData();if(fs.length<2)return;
+  sheet(`<h2 style="margin-top:0">まとめて合わせる</h2><p class="sub">選んだ順に、上から並べて、新しいフォルダを作ります。元のフォルダは、そのまま残ります。</p><div class="mglist">${fs.map((f,k)=>`<div class="mgi"><span class="mgn">${k+1}</span><b>${esc(f.name)}</b><small>${fItemsOf(sp,f.id).length}件</small></div>`).join('')}</div><p class="sub" style="margin-top:8px">合計 ${all.length}件(重複は1つにまとめます。中のフォルダにあるものも含みます)</p><label class="f fl" for="mgn"><span>新しいフォルダ名</span><span id="c-mgn">0/50</span></label><textarea id="mgn" class="ta" rows="1" maxlength="50" placeholder="空でも作成できます" oninput="ag(this)" onkeydown="if(event.key==='Enter')event.preventDefault()">${esc(fs.map(f=>f.name).join('＋').slice(0,50))}</textarea><button class="pri" onclick="fMergeMake()">作成</button><button class="pri ghost" onclick="closeS()">キャンセル</button>`);const t=$('#mgn');if(t)ag(t)}
+function fMergeMake(){const{sp,fs,all}=fMergeData();if(fs.length<2)return;const nm=($('#mgn').value||'').trim()||untitledF(sp),id=uid();
+  spF(sp).push({id,name:nm,parent:spCur(sp),at:Date.now(),ord:all.map(i=>i.id)});
+  all.forEach(i=>{i.folders=[...new Set([...(i.folders||[]),id])];put(i)});spSave(sp);fsMode=false;fsList=[];closeS();spRend(sp);toast('「'+nm+'」を作りました('+all.length+'件)')}
+function fMenuX(e,sp,id){e.stopPropagation();const old=$('#fmn');if(old){old.remove();return}const r=e.currentTarget.getBoundingClientRect(),m=document.createElement('div');m.id='fmn';m.className='mn';m.style.cssText='position:fixed;top:'+(r.bottom+4)+'px;left:'+Math.max(8,Math.min(r.right-200,innerWidth-208))+'px;width:200px;z-index:9';
+  m.innerHTML=`<button onclick="fRenSheet('${sp}','${id}')">名前を変更</button><button onclick="fCopy('${sp}','${id}')">コピー</button><button onclick="fsStart('${sp}','${id}')">選んで、まとめて合わせる</button><button class="rd" onclick="${sp==='g'?'askDelF':'ckAskDelF'}('${id}')">削除</button>`;document.body.appendChild(m);setTimeout(()=>document.addEventListener('click',()=>{const x=$('#fmn');if(x)x.remove()},{once:true}),0)}
+document.addEventListener('pointerdown',e=>{const c=e.target.closest&&e.target.closest('.ftw[data-fid]');if(!c||view!=='col'||fsMode||selMode||ckSelMode)return;clearTimeout(lpT);lpF=0;lpX=e.clientX;lpY=e.clientY;lpT=setTimeout(()=>{lpF=1;fsStart(c.dataset.sp,c.dataset.fid);try{navigator.vibrate&&navigator.vibrate(15)}catch(x){}},500)});
+/* フォルダの復元・完全削除(共通) */
+function restoreFolder(sp,id){const by=x=>spBy(sp,x),f=by(id);if(!f||!f.del)return;
+  const chain=[];let a=by(f.parent);while(a&&a.del){chain.unshift(a);a=by(a.parent)}
+  chain.forEach((A,k)=>{const nx=chain[k+1]||f;spF(sp).forEach(c=>{if(c.parent===A.id&&c.del&&c.del===A.del&&c.id!==nx.id)c.delTop=true});delete A.del;delete A.delTop});
+  const ts=f.del,ids=spDescAll(sp,id).filter(x=>{const g=by(x);return g&&g.del===ts});ids.forEach(x=>{const g=by(x);delete g.del;delete g.delTop});
+  spSave(sp);closeS();render();toast('フォルダ「'+f.name+'」を元に戻しました'+(ids.length>1?'(中のフォルダ'+(ids.length-1)+'個も一緒に)':'')+(chain.length?'。元の場所のフォルダ「'+chain.map(x=>x.name).join(' › ')+'」も一緒に戻しました':''))}
+function permFolder(sp,id){const rm=new Set(spDescAll(sp,id));if(sp==='g')folders=folders.filter(f=>!rm.has(f.id));else cfolders=cfolders.filter(f=>!rm.has(f.id));spI(sp).forEach(i=>{if((i.folders||[]).some(x=>rm.has(x))){i.folders=i.folders.filter(x=>!rm.has(x));put(i)}});spSave(sp)}
+/* チェッカーのゴミ箱 */
+const ckCrumb=id=>{const r=[];let f=ckBy(id);while(f){r.unshift(f.name);f=ckBy(f.parent)}return r.join(' › ')};
+function ckRestore(id){const i=checks.find(x=>x.id===id);if(!i||!i.del)return;delete i.del;put(i);closeS();render();toast('チェック項目を元に戻しました')}
+function ckAskPerm(id){confirmDlg('ゴミ箱から完全に削除しますか？<br><small>この操作は元に戻せません。</small>',()=>{checks=checks.filter(x=>x.id!==id);del(id);closeS();render()},'完了',1)}
+function ckTrashItem(id){const i=checks.find(x=>x.id===id);if(!i)return;const fr=(i.folders||[]).filter(x=>{const f=ckBy(x);return f&&!f.del}).map(ckCrumb);
+  sheet(`<h2 style="margin-top:0">${esc(ckName(i))}</h2><p class="sub">ゴミ箱の中のチェック項目です。</p>${i.img?`<img class="pv" src="${i.img}" alt="">`:''}<div class="kv"><small>状態</small><div>${i.own?'持ってる':'持ってない'}</div></div>${fr.length?`<div class="kv"><small>入っていたフォルダ</small><div>${fr.map(esc).join('<br>')}</div></div>`:''}<button class="pri" onclick="ckRestore('${id}')">元に戻す(復元)</button><button class="pri danger" style="border:1px solid #d6456b" onclick="ckAskPerm('${id}')">完全に削除する</button>`)}
+function ckTrashF(id){const f=ckBy(id);if(!f)return;const n=spDescAll('c',id).length-1,m=checks.filter(i=>!i.del&&(i.folders||[]).includes(id)).length,pf=ckBy(f.parent),pn=pf&&pf.del?'<p class="sub" style="margin-top:10px">元の場所のフォルダもゴミ箱にあるため、復元すると、そのフォルダも一緒に戻ります。</p>':'';
+  sheet(`<h2 style="margin-top:0">${ic('folder',20)} ${esc(f.name)}</h2><p class="sub">ゴミ箱の中のチェッカーのフォルダです。</p><div class="kv"><small>元の場所</small><div>${esc(ckCrumb(f.parent)||'チェッカー直下')}</div></div><div class="kv"><small>中のフォルダ</small><div>${n}個</div></div><div class="kv"><small>入っていた項目</small><div>${m}件(項目自体は消えていません)</div></div>${pn}<button class="pri" onclick="restoreFolder('c','${id}')">元に戻す(復元)</button><button class="pri danger" style="border:1px solid #d6456b" onclick="ckAskPermF('${id}')">完全に削除する</button>`)}
+function ckAskPermF(id){confirmDlg('このフォルダを完全に削除しますか？<br><small>元に戻せません。入っていた項目自体は消えません。</small>',()=>{permFolder('c',id);closeS();render()},'完了',1)}
+const ckRestoreF=id=>restoreFolder('c',id);
+const APP_VER='v1.19(11/24 フォルダのコピーと合体・チェッカーのゴミ箱)';
 /* ---- アイコン ---- */
 const IP={
 home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
