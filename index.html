@@ -320,24 +320,8 @@ chk(){const sp=ckf==='all'||ckf==='un',f=!sp&&ckf?ckBy(ckf):null;if(ckf&&!sp&&!f
       +(shown.length?`<div class="cgrid">${shown.map(ckTile).join('')}</div>`:`<div class="empty">${L.length?'この条件に合う項目はありません。':'まだ項目がありません。右上の「＋」から追加できます。'}</div>`)}
   const bars=ckSelMode?`<div class="selt"><button onclick="ckOff()" aria-label="選択をやめる">${ic('x',18)}</button><b>${ckSel.size}件を選択中</b><button class="selall" onclick="ckAll()">すべて選択</button></div><div class="selb"><div class="row3"><button class="pri" onclick="ckFd([...ckSel])">${ic('folder',18)} フォルダ</button>${ckSel.size===1?`<button class="pri ghost" onclick="ckEditSel()">${ic('edit',18)} 編集</button>`:''}<button class="pri danger" style="border:1px solid #d6456b" onclick="ckAskDel()">${ic('trash',18)} 削除</button></div></div>`:'';
   return `${back}${hd}${body}${bars}${fsBar('c')}`},
-friends(){const back=`<button class="bk" onclick="go('me')">‹ マイページ</button>`;
-  if(!FS.me)return `${back}<h1>フレンド</h1><p class="sub">ログインすると、自分のユーザーIDが発行されて、フレンドを追加できます。</p><div class="empty" style="margin-top:14px;text-align:left"><b>デモモードです</b><br>いまは、この端末の中だけで動く、お試し版です。本物のフレンド機能(ほかの人との申請・承認)には、サーバーとGoogleログインの設定が必要です。</div><button class="pri" onclick="friendsLogin()">Googleでログイン(デモ)</button>`;
-  const L=FS.l,m=FS.me;
-  const row=(x,act)=>`<div class="fr2"><div class="av">${esc(Array.from(x.name)[0]||'?')}</div><div class="fm"><b>${esc(x.name)}</b><small>${dfmt(x.code)}</small></div>${act||''}</div>`;
-  const rs=FS.res,act=rs&&!rs.none?({none:`<button class="sm" onclick="friendsSend('${rs.uid}')">申請を送る</button>`,sent:'<span class="tg">申請済み</span>',friend:'<span class="tg">フレンド</span>',self:'<span class="tg">あなた</span>',received:`<button class="sm" onclick="friendsAccept('${rs.reqId}')">承認する</button>`})[rs.rel]:'';
-  const res=rs===undefined?'':rs.none?'<div class="empty" style="margin-top:10px">見つかりませんでした。ユーザーIDが正しいか、確認してください。</div>':row(rs,act);
-  const list=(a,f,e)=>a.length?a.map(f).join(''):`<p class="sub">${e}</p>`;
-  return `${back}<h1>フレンド</h1>
-  <div class="mycard"><label class="f fl" for="fnick" style="margin-top:0"><span>ニックネーム</span><span></span></label><div style="display:flex;gap:8px;align-items:flex-start"><textarea id="fnick" class="ta" rows="1" maxlength="20" style="flex:1;min-width:0" oninput="ag(this)" onkeydown="if(event.key==='Enter')event.preventDefault()">${esc(m.name)}</textarea><button class="sm" style="margin-top:2px" onclick="friendsSaveName()">保存</button></div>
-  <label class="f" style="margin-top:14px">あなたのユーザーID</label><div class="idrow"><b class="idv">${dfmt(m.code)}</b><button class="sm" onclick="copyId()">${ic('copy',16)} コピー</button></div><p class="sub" style="margin-top:6px">このIDを知っている人だけが、あなたを検索できます。信頼できる人にだけ、教えてください。</p></div>
-  <h2>ユーザーIDで探す</h2><p class="sub">相手のユーザーID(10桁)を、正確に入力してください。入力しないかぎり、だれも表示されません。</p>
-  <div style="display:flex;gap:8px;margin-top:8px"><input type="text" id="fid" inputmode="numeric" autocomplete="off" style="flex:1;min-width:0" placeholder="例:123-456-7890" value="${fp(FS.q||'')}" oninput="fidIn(this)" onkeydown="if(event.key==='Enter')friendsFind()"><button class="sm" onclick="friendsFind()">検索</button></div>${res}
-  <h2>届いた申請${L.incoming.length?'('+L.incoming.length+')':''}</h2>${list(L.incoming,x=>row(x,`<button class="sm" onclick="friendsAccept('${x.id}')">承認</button><button class="sm gh" onclick="friendsReject('${x.id}')">断る</button>`),'届いている申請はありません。')}
-  <h2>送った申請${L.outgoing.length?'('+L.outgoing.length+')':''}</h2>${list(L.outgoing,x=>row(x,`<button class="sm gh" onclick="friendsCancel('${x.id}')">取り消す</button>`),'送った申請はありません。')}
-  <h2>フレンド${L.friends.length?'('+L.friends.length+')':''}</h2>${list(L.friends,x=>row(x,`<button class="sm dg" data-n="${esc(x.name)}" onclick="friendsRemove('${x.uid}',this.dataset.n)">解除</button>`),'まだフレンドがいません。')}
-  <p class="sub" style="margin-top:14px">フレンドになった相手とは、あとで、グッズ情報を共有できるようになります(共有機能は準備中です)。</p>
-  <details class="demo"><summary>デモ用の操作(お試し用)</summary><p class="sub" style="margin-top:8px">本物の機能では、相手の操作は、相手のスマホから行われます。ここでは、その動きをまねできます。</p><div class="row2"><button class="sm gh" onclick="demoAct('incoming')">相手から申請が届く</button><button class="sm gh" onclick="demoAct('accept')">送った申請を相手が承認</button><button class="sm gh" onclick="demoAct('reset')">デモのデータを消す</button></div></details>
-  <button class="pri ghost" onclick="friendsLogout()">ログアウト</button>`},
+friends(){return frView()},
+
 trash(){const gs=items.filter(i=>i.del),fs=folders.filter(f=>f.del&&f.delTop),cs=checks.filter(i=>i.del),cfs=cfolders.filter(f=>f.del&&f.delTop),T=trTab;
   const rows=[...(T==='all'||T==='goods'?gs.map(i=>({d:i.del,i})):[]),...(T==='all'||T==='folder'?fs.map(f=>({d:f.del,f})):[]),...(T==='all'||T==='chk'?cs.map(c=>({d:c.del,c})):[]),...(T==='all'||T==='chk'?cfs.map(k=>({d:k.del,k})):[])].sort((a,b)=>b.d-a.d);
   const tabs=[['all','全部',gs.length+fs.length+cs.length+cfs.length],['goods','グッズ画像',gs.length],['folder','フォルダ',fs.length],['chk','チェッカー',cs.length+cfs.length]];
@@ -582,9 +566,9 @@ function authRender(){if(view==='acc')render()}
 async function authInit(){
   if(location.hostname!=='yuzunyan-37.github.io'){AU.st='unsupported';authRender();return}
   try{
-    const [a,m]=await Promise.all([import(FB_URL+'firebase-app.js'),import(FB_URL+'firebase-auth.js')]);
-    AU.m=m;AU.auth=m.getAuth(a.initializeApp(FB_CONFIG));
-    m.onAuthStateChanged(AU.auth,u=>{AU.user=u;AU.st='ready';authRender()});
+    const [a,m,f]=await Promise.all([import(FB_URL+'firebase-app.js'),import(FB_URL+'firebase-auth.js'),import(FB_URL+'firebase-firestore.js')]);
+    AU.m=m;const app=a.initializeApp(FB_CONFIG);AU.auth=m.getAuth(app);F=f;D=f.getFirestore(app);
+    m.onAuthStateChanged(AU.auth,u=>{AU.user=u;AU.st='ready';authRender();frStart()});
   }catch(e){AU.st='error';authRender()}
 }
 function authErr(e){const c=(e&&e.code)||'';
@@ -601,59 +585,79 @@ async function authLogout(){
   AU.msg='';try{await AU.m.signOut(AU.auth)}catch(e){AU.msg=authErr(e)}authRender()}
 function authView(){
   const head=`<button class="bk" onclick="openSet()">‹ 設定</button><h1>アカウント</h1>`;
-  const note=`<p class="sub" style="margin-top:14px">いまのログインは、本人の確認だけです。グッズのデータは、この端末の中にあるままで、クラウドには保存されません。ログアウトしても消えません。</p>`;
+  const note=`<p class="sub" style="margin-top:14px">クラウドに保存するのは、表示名・ユーザーID・最終ログイン・フレンド情報だけです。グッズのデータは、この端末の中にあります。ログアウトしても消えません。</p>`;
   const msg=AU.msg?`<p role="status" style="margin-top:12px">${esc(AU.msg)}</p>`:'';
   if(AU.st==='unsupported')return head+`<div class="empty">Googleログインは、公開版(GitHub)のアプリで使えます。</div>`;
   if(AU.st==='loading')return head+`<div class="empty">読み込み中です…</div>`;
   if(AU.st==='error')return head+`<div class="empty">ログインの準備ができませんでした。通信を確認して、ページを再読み込みしてください。</div>`;
   if(AU.user)return head+`<div class="empty" style="text-align:left;overflow-wrap:anywhere"><b>ログイン中</b><br>${esc(AU.user.displayName||'')}<br>${esc(AU.user.email||'')}</div><button class="pri" onclick="authLogout()">ログアウト</button>${msg}${note}`;
   return head+`<button class="pri" onclick="authLogin()" ${AU.busy?'disabled':''}>${AU.busy?'ログイン画面を開いています…':'Googleアカウントでログイン'}</button>${msg}${note}`}
-/* ---- フレンド(デモ版:この端末の中だけで動くお試し) ---- */
-const DK='oshi-demo-cloud';
+/* ---- フレンド・ブロック(Firestore)。端末のグッズには触れない ---- */
+let FS={me:null,l:{incoming:[],outgoing:[],friends:[]},blocks:[],res:undefined,q:'',err:''},F=null,D=null,subs=[],frGen=0;
 const dnorm=s=>String(s||'').normalize('NFKC').replace(/\D/g,'');
-const fp=dg=>dg.replace(/^(\d{3})(\d{0,3})(\d{0,4})$/,(m,a,b,c)=>a+(b?'-'+b:'')+(c?'-'+c:''));
-const dfmt=c=>fp(String(c));
-function dload(){let d=null;try{d=JSON.parse(localStorage.getItem(DK)||'null')}catch(e){}
-  if(!d||!d.users)d={me:null,users:{s1:{name:'さくら',code:'4829153306'},s2:{name:'ゆうと',code:'7362041859'},s3:{name:'みお',code:'1958472630'}},req:[],fr:[]};
-  return d}
-function dsave(d){try{localStorage.setItem(DK,JSON.stringify(d))}catch(e){}}
-function dcode(d){const u=new Set(Object.values(d.users).map(x=>x.code));let c;do{c=String(1e9+Math.floor(Math.random()*9e9))}while(u.has(c));return c}
-const dpair=(d,a,b)=>d.fr.some(q=>(q[0]===a&&q[1]===b)||(q[0]===b&&q[1]===a));
-function drel(d,a,b){if(a===b)return{rel:'self'};if(dpair(d,a,b))return{rel:'friend'};
-  const x=d.req.find(r=>r.from===a&&r.to===b);if(x)return{rel:'sent',reqId:x.id};
-  const y=d.req.find(r=>r.from===b&&r.to===a);if(y)return{rel:'received',reqId:y.id};return{rel:'none'}}
-const dinfo=(d,u)=>({uid:u,name:d.users[u].name,code:d.users[u].code});
-const Cloud={mode:'demo',
-  async me(){const d=dload();return d.me&&d.users[d.me]?dinfo(d,d.me):null},
-  async signIn(){const d=dload();if(!d.me||!d.users[d.me]){if(d.last&&d.users[d.last]){d.me=d.last}else{const id='me'+uid();d.users[id]={name:'ユーザー',code:dcode(d)};d.me=id}dsave(d)}return this.me()},
-  async signOut(){const d=dload();if(d.me)d.last=d.me;d.me=null;dsave(d)},
-  async setName(n){const d=dload();if(d.me&&d.users[d.me]){d.users[d.me].name=n;dsave(d)}},
-  async find(code){const d=dload();if(!d.me)return null;const u=Object.keys(d.users).find(k=>d.users[k].code===code);if(!u)return null;return{...dinfo(d,u),...drel(d,d.me,u)}},
-  async send(to){const d=dload();const r=drel(d,d.me,to);if(r.rel!=='none')return r.rel;d.req.push({id:uid(),from:d.me,to,at:Date.now()});dsave(d);return 'ok'},
-  async cancel(id){const d=dload();d.req=d.req.filter(r=>!(r.id===id&&r.from===d.me));dsave(d)},
-  async respond(id,ok){const d=dload();const r=d.req.find(x=>x.id===id&&x.to===d.me);if(!r)return;d.req=d.req.filter(x=>x.id!==id);if(ok&&!dpair(d,r.from,r.to))d.fr.push([r.from,r.to]);dsave(d)},
-  async remove(u){const d=dload();d.fr=d.fr.filter(q=>!((q[0]===d.me&&q[1]===u)||(q[1]===d.me&&q[0]===u)));dsave(d)},
-  async list(){const d=dload();if(!d.me)return{incoming:[],outgoing:[],friends:[]};
-    return{incoming:d.req.filter(r=>r.to===d.me).map(r=>({id:r.id,...dinfo(d,r.from)})),outgoing:d.req.filter(r=>r.from===d.me).map(r=>({id:r.id,...dinfo(d,r.to)})),friends:d.fr.filter(q=>q.includes(d.me)).map(q=>dinfo(d,q[0]===d.me?q[1]:q[0]))}},
-  async demo(kind){const d=dload();if(kind==='reset'){try{localStorage.removeItem(DK)}catch(e){}return}if(!d.me)return;
-    if(kind==='accept'){const r=d.req.find(x=>x.from===d.me);if(r){d.req=d.req.filter(x=>x!==r);d.fr.push([r.from,r.to])}}
-    else if(kind==='incoming'){const c=Object.keys(d.users).filter(k=>k!==d.me&&drel(d,d.me,k).rel==='none');if(c.length)d.req.push({id:uid(),from:c[0],to:d.me,at:Date.now()})}
-    dsave(d)}};
-let FS={me:null,l:{incoming:[],outgoing:[],friends:[]},res:undefined,q:''};
-async function friendsLoad(){FS.me=await Cloud.me();FS.l=FS.me?await Cloud.list():{incoming:[],outgoing:[],friends:[]};if(FS.res&&FS.res.code)FS.res=(await Cloud.find(FS.res.code))||{none:true};if(view==='friends'||view==='me')render()}
-async function friendsLogin(){await Cloud.signIn();await friendsLoad();toast('ログインしました(デモ)')}
-function friendsLogout(){confirmDlg('ログアウトしますか？<br><small>デモのデータは、この端末に残ります。</small>',async()=>{await Cloud.signOut();FS.res=undefined;FS.q='';await friendsLoad()},'完了')}
-async function friendsSaveName(){const n=($('#fnick').value||'').trim().slice(0,20)||'ユーザー';await Cloud.setName(n);await friendsLoad();toast('ニックネームを保存しました')}
-function fidIn(el){const dg=dnorm(el.value).slice(0,10);FS.q=dg;el.value=fp(dg)}
-async function friendsFind(){const c=dnorm(FS.q);if(c.length!==10){toast('ユーザーIDは10桁の数字です');return}FS.res=(await Cloud.find(c))||{none:true};render()}
-async function friendsSend(u){const r=await Cloud.send(u);toast(r==='ok'?'フレンド申請を送りました':r==='friend'?'すでにフレンドです':r==='sent'?'すでに申請済みです':'相手から申請が届いています。承認してください');await friendsLoad()}
-async function friendsCancel(id){await Cloud.cancel(id);await friendsLoad();toast('申請を取り消しました')}
-async function friendsAccept(id){await Cloud.respond(id,true);await friendsLoad();toast('フレンドになりました')}
-async function friendsReject(id){await Cloud.respond(id,false);await friendsLoad();toast('申請を断りました')}
-function friendsRemove(u,name){confirmDlg('「'+esc(name)+'」とのフレンドを解除しますか？<br><small>お互いのフレンド一覧から消えます。</small>',async()=>{await Cloud.remove(u);await friendsLoad();toast('フレンドを解除しました')},'完了',1)}
-async function copyId(){const c=FS.me&&FS.me.code;if(!c)return;try{await navigator.clipboard.writeText(c);toast('ユーザーIDをコピーしました')}catch(e){const t=document.createElement('textarea');t.value=c;document.body.appendChild(t);t.select();let ok=false;try{ok=document.execCommand('copy')}catch(x){}t.remove();toast(ok?'ユーザーIDをコピーしました':'コピーできませんでした')}}
-async function demoAct(k){if(k==='reset'){confirmDlg('デモのデータをすべて消しますか？<br><small>ログインも解除されます。</small>',async()=>{await Cloud.demo('reset');FS.res=undefined;FS.q='';await friendsLoad();toast('デモのデータを消しました')},'完了',1);return}
-  const had=FS.l.outgoing.length;await Cloud.demo(k);await friendsLoad();toast(k==='accept'?(had?'(デモ)相手が承認しました':'送った申請がありません'):'(デモ)相手から申請が届きました')}
+const fp=d=>d.replace(/^(\d{3})(\d{0,3})(\d{0,4})$/,(m,a,b,c)=>a+(b?'-'+b:'')+(c?'-'+c:''));
+const myId=()=>AU.user.uid,pid=u=>[myId(),u].sort().join('_'),ref=(c,i)=>F.doc(D,c,i);
+const frShow=()=>{if(view==='friends'||view==='me')render()};
+const frFail=e=>{FS.err='通信か権限のエラーです('+((e&&e.code)||'不明')+')';frShow()};
+function friendsLoad(){frShow()}
+async function frStart(){
+  const g=++frGen;subs.forEach(f=>f());subs=[];Object.assign(FS,{me:null,l:{incoming:[],outgoing:[],friends:[]},blocks:[],res:undefined,q:'',err:''});frShow();
+  if(!AU.user||!F)return;
+  try{
+    const u=myId(),r=ref('users',u);let s=await F.getDoc(r);
+    for(let k=0;!s.exists()&&k<3;k++){
+      const code=String(1e9+crypto.getRandomValues(new Uint32Array(1))[0]%9e9),b=F.writeBatch(D),now=F.serverTimestamp();
+      b.set(r,{name:'ユーザー',code,at:now,last:now});b.set(ref('codes',code),{uid:u,name:'ユーザー'});
+      try{await b.commit()}catch(e){if(k===2)throw e}
+      s=await F.getDoc(r)}
+    await F.updateDoc(r,{last:F.serverTimestamp()});
+    if(g!==frGen)return;
+    FS.me={uid:u,name:s.data().name,code:s.data().code};frShow();
+    subs.push(F.onSnapshot(F.query(F.collection(D,'pairs'),F.where('users','array-contains',u)),async q=>{
+      const l={incoming:[],outgoing:[],friends:[]};
+      for(const d of q.docs){const p=d.data(),o=p.users.find(x=>x!==u),x={uid:o,name:p.n[o]};
+        if(p.status==='friend'){try{const t=(await F.getDoc(ref('users',o))).data();x.name=t.name;x.code=t.code;x.last=t.last}catch(e){}l.friends.push(x)}
+        else l[p.from===u?'outgoing':'incoming'].push(x)}
+      if(g===frGen){FS.l=l;frShow()}},frFail));
+    subs.push(F.onSnapshot(F.query(F.collection(D,'blocks'),F.where('by','==',u)),q=>{FS.blocks=q.docs.map(d=>d.data());frShow()},frFail));
+  }catch(e){frFail(e)}
+}
+function frView(){
+  const head=`<button class="bk" onclick="go('me')">‹ マイページ</button><h1>フレンド</h1>${FS.err?`<p role="alert">${esc(FS.err)}</p>`:''}`;
+  if(!FS.me)return head+`<div class="empty">${AU.user?'準備中です…':'フレンド機能は、Googleログインをすると使えます。'}</div><button class="pri" onclick="go('acc')">アカウントを開く</button>`;
+  const row=(x,acts)=>`<div class="fr2"><div class="av">${esc(Array.from(x.name||'?')[0])}</div><div class="fm"><b>${esc(x.name)}</b><small>${x.code?fp(x.code):''}${x.last?' 最終ログイン '+x.last.toDate().toLocaleDateString('ja-JP'):''}</small></div>${acts}</div>`;
+  const btn=(label,act,k,i,c='')=>`<button class="sm ${c}" onclick="frAct('${act}','${k}',${i})">${label}</button>`;
+  const sec=(t,a,f)=>`<h2>${t}(${a.length})</h2>${a.map(f).join('')||'<p class="sub">ありません。</p>'}`;
+  const r=FS.res;
+  return head+`<label class="f" for="fnick">表示名</label><input type="text" id="fnick" maxlength="20" value="${esc(FS.me.name)}"><button class="sm" onclick="frName()">保存</button>
+  <label class="f">あなたのユーザーID</label><div class="idrow"><b class="idv">${fp(FS.me.code)}</b><button class="sm" onclick="copyId()">コピー</button></div>
+  <h2>ユーザーIDで探す</h2><input type="text" id="fid" inputmode="numeric" placeholder="10桁の数字" value="${fp(FS.q)}" oninput="fidIn(this)"><button class="sm" onclick="friendsFind()">検索</button>
+  ${r===undefined?'':r===null?'<p class="sub">見つかりませんでした。</p>':row(r,btn('申請','send','res',0)+btn('ブロック','block','res',0,'dg'))}
+  ${sec('届いた申請',FS.l.incoming,(x,i)=>row(x,btn('承認','accept','incoming',i)+btn('断る','remove','incoming',i,'gh')+btn('ブロック','block','incoming',i,'dg')))}
+  ${sec('送った申請',FS.l.outgoing,(x,i)=>row(x,btn('取り消す','remove','outgoing',i,'gh')))}
+  ${sec('フレンド',FS.l.friends,(x,i)=>row(x,btn('解除','remove','friends',i,'gh')+btn('ブロック','block','friends',i,'dg')))}
+  ${sec('ブロック中',FS.blocks,(x,i)=>row(x,btn('ブロック解除','unblock','blocks',i,'gh')))}`}
+function frAct(act,k,i){
+  const x=k==='res'?FS.res:k==='blocks'?FS.blocks[i]:FS.l[k][i];if(!x)return;
+  const run=async()=>{try{
+    const o=act==='unblock'?x.to:x.uid,p=ref('pairs',pid(o));
+    if(act==='send')await F.setDoc(p,{users:[myId(),o].sort(),from:myId(),status:'pending',n:{[myId()]:FS.me.name,[o]:x.name},at:F.serverTimestamp()});
+    else if(act==='accept')await F.updateDoc(p,{status:'friend'});
+    else if(act==='remove')await F.deleteDoc(p);
+    else if(act==='unblock')await F.deleteDoc(ref('blocks',myId()+'_'+o));
+    else{const b=F.writeBatch(D);b.set(ref('blocks',myId()+'_'+o),{by:myId(),to:o,name:x.name,at:F.serverTimestamp()});
+      if([...FS.l.incoming,...FS.l.outgoing,...FS.l.friends].some(y=>y.uid===o))b.delete(p);await b.commit()}
+    FS.res=undefined;toast('完了しました');frShow();
+  }catch(e){toast('できませんでした(すでに申請中か、相手の設定による可能性があります)')}};
+  if(act==='block'||(act==='remove'&&k==='friends'))confirmDlg('「'+esc(x.name)+'」を'+(act==='block'?'ブロック':'フレンド解除')+'しますか？',run,'実行',1);else run()}
+function fidIn(el){FS.q=dnorm(el.value).slice(0,10);el.value=fp(FS.q)}
+async function friendsFind(){
+  if(FS.q.length!==10){toast('ユーザーIDは10桁の数字です');return}
+  try{const s=await F.getDoc(ref('codes',FS.q));FS.res=s.exists()&&s.data().uid!==myId()?{uid:s.data().uid,name:s.data().name,code:FS.q}:null;render()}catch(e){frFail(e)}}
+async function frName(){
+  const n=$('#fnick').value.trim().slice(0,20)||'ユーザー';
+  try{const b=F.writeBatch(D);b.update(ref('users',myId()),{name:n});b.update(ref('codes',FS.me.code),{name:n});await b.commit();FS.me.name=n;toast('保存しました');render()}catch(e){frFail(e)}}
+async function copyId(){try{await navigator.clipboard.writeText(FS.me.code);toast('コピーしました')}catch(e){toast('コピーできませんでした')}}
 /* ---- チェッカー(持ってる/持ってないの確認表) ---- */
 let checks=[],cfolders=[],ckf=null,ckSelMode=false,ckSel=new Set(),cflt='all',ckTo='',pgn=0,ckImgs=[],ckIds=[],ckEImg=null,pgT=0;
 function ckLoadF(){try{cfolders=JSON.parse(localStorage.getItem('oshi-cfolders')||'[]')}catch(e){cfolders=[]}}
@@ -758,7 +762,7 @@ function ckTrashF(id){const f=ckBy(id);if(!f)return;const n=spDescAll('c',id).le
   sheet(`<h2 style="margin-top:0">${ic('folder',20)} ${esc(f.name)}</h2><p class="sub">ゴミ箱の中のチェッカーのフォルダです。</p><div class="kv"><small>元の場所</small><div>${esc(ckCrumb(f.parent)||'チェッカー直下')}</div></div><div class="kv"><small>中のフォルダ</small><div>${n}個</div></div><div class="kv"><small>入っていた項目</small><div>${m}件(項目自体は消えていません)</div></div>${pn}<button class="pri" onclick="restoreFolder('c','${id}')">元に戻す(復元)</button><button class="pri danger" style="border:1px solid #d6456b" onclick="ckAskPermF('${id}')">完全に削除する</button>`)}
 function ckAskPermF(id){confirmDlg('このフォルダを完全に削除しますか？<br><small>元に戻せません。入っていた項目自体は消えません。</small>',()=>{permFolder('c',id);closeS();render()},'完了',1)}
 const ckRestoreF=id=>restoreFolder('c',id);
-const APP_VER='v1.21(12/24 Googleログイン)';
+const APP_VER='v1.22(12/24 フレンド機能)';
 /* ---- アイコン ---- */
 const IP={
 home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
