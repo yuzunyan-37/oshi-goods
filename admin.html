@@ -6,11 +6,31 @@ body{margin:0 auto;max-width:640px;min-height:100vh;padding:20px 16px 40px;box-s
 h1{text-align:center;color:var(--pk);font-size:30px;letter-spacing:.12em;margin:4px 0 16px}h1 small{display:block;font-size:13px;letter-spacing:.04em;color:var(--sub)}h2{font-size:18px;color:var(--pk)}
 button,input,select{font:inherit;color:inherit;box-sizing:border-box;border:1.5px solid var(--ln);background:var(--card);border-radius:999px;padding:9px 18px;margin:4px 6px 4px 0}
 button{font-weight:700;color:var(--pk);box-shadow:0 3px 10px var(--sh)}button:active{transform:scale(.96)}
-button[aria-current],#add,#go,#save,#done,#in{background:var(--pk);border-color:var(--pk);color:#fff}
+button[aria-current],#add,#go,#save,#done,#in,#tok{background:var(--pk);border-color:var(--pk);color:var(--on,#fff)}
+#theme{margin-top:24px;text-align:center}.sws{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}.sws button{margin:0;padding:8px 4px;color:var(--tx)}.sws [aria-pressed=true]{border:3px solid var(--pk)}.sws i{display:inline-block;width:16px;height:16px;border-radius:50%;margin-right:6px;vertical-align:-2px;border:1px solid var(--ln)}
 #out{color:var(--sub);box-shadow:none}input,select{width:100%;border-radius:14px}
 .c{background:var(--card);border-radius:20px;padding:16px;margin:12px 0;box-shadow:0 3px 14px var(--sh)}#msg{text-align:center;color:var(--pk);font-weight:700}
 </style></head><body>
 <h1>COLULU<small>運営ルーム</small></h1><p id="msg" role="status"></p><main id="m">読み込み中です…</main>
+<div id="theme"><button id="topen">テーマ</button><div id="tbox" hidden></div></div>
+<script>
+const T=[['ピンク',338,85,55],['ローズ',355,70,52],['コーラル',12,85,52],['ピーチ',25,90,46],['クリーム',45,90,38],['レモン',55,85,34],['ライム',85,60,34],['ミント',150,55,34],['ターコイズ',175,65,32],['水色',200,75,42],['スカイ',215,80,48],['コバルト',230,70,55],['ラベンダー',260,65,58],['ライラック',285,55,52],['ベリー',310,55,48],['ベージュ',30,35,40],
+['白',0,0,38,{sw:'#fff',l:{bg:'hsl(0 0% 93%)',bg2:'hsl(0 0% 89%)',card:'hsl(0 0% 98%)',pk:'hsl(0 0% 32%)',pk2:'hsl(0 0% 90%)',ln:'hsl(0 0% 84%)',tx:'hsl(0 0% 18%)',sub:'hsl(0 0% 42%)',sh:'hsl(0 0% 0% / .10)'},d:{bg:'hsl(0 0% 93%)',bg2:'hsl(0 0% 89%)',card:'hsl(0 0% 98%)',pk:'hsl(0 0% 32%)',pk2:'hsl(0 0% 90%)',ln:'hsl(0 0% 84%)',tx:'hsl(0 0% 18%)',sub:'hsl(0 0% 42%)',on:'#fff',sh:'hsl(0 0% 0% / .10)'}}],
+['黒',0,0,10,{sw:'#000',l:{bg:'hsl(0 0% 90%)',bg2:'hsl(0 0% 81%)',card:'hsl(0 0% 97%)',pk:'hsl(0 0% 10%)',pk2:'hsl(0 0% 78%)',ln:'hsl(0 0% 68%)',tx:'hsl(0 0% 8%)',sub:'hsl(0 0% 32%)'},d:{bg:'hsl(0 0% 8%)',bg2:'hsl(0 0% 13%)',card:'hsl(0 0% 18%)',pk:'hsl(0 0% 80%)',pk2:'hsl(0 0% 26%)',ln:'hsl(0 0% 30%)',tx:'hsl(0 0% 95%)',sub:'hsl(0 0% 65%)',on:'hsl(0 0% 6%)'}}]].map(([n,h,s,p,x])=>({n,h,s,p,x,sw:x&&x.sw}));
+const hs=(h,s,l)=>`hsl(${h} ${Math.round(s)}% ${l}%)`;
+function pal(t,dk){return t.x?Object.assign(pal0(t,0),t.x.l,{on:'#fff'}):pal0(t,dk)}
+function pal0(t,dk){const{h,s,p}=t;return dk?{bg:hs(h,s*.22,13),bg2:hs(h,s*.26,18),card:hs(h,s*.2,20),pk:hs(h,s*.45,62),pk2:hs(h,s*.22,29),ln:hs(h,s*.2,34),tx:hs(h,22,92),sub:hs(h,12,70),on:hs(h,30,12),ac:hs(h,s*.5,78),sh:'rgba(0,0,0,.35)'}:{bg:hs(h,s*.8,96),bg2:hs(h,s*.9,92),card:hs(h,s*.45,99),pk:hs(h,s*.8,76),pk2:hs(h,s*.85,91),ln:hs(h,s*.65,85),tx:hs(h,32,26),sub:hs(h,16,38),on:hs(h,40,20),ac:hs(h,s,h>=35&&h<=100?26:h>=140&&h<=190?26:Math.min(p,34)),sh:`hsl(${h} ${s}% 50% / .14)`}}
+const mq=matchMedia('(prefers-color-scheme: dark)');let TH={i:0,mode:'auto'},pend;
+try{const x=JSON.parse(localStorage.getItem('oshi-admin-theme'));if(x&&T[x.i])TH=x}catch(e){}
+function applyT(){const dk=TH.mode==='dark'||(TH.mode==='auto'&&mq.matches),p=pal(T[TH.i],dk),st=document.documentElement.style;for(const k in p)st.setProperty('--'+k,p[k]);st.colorScheme=dk&&!T[TH.i].x?'dark':'light'}
+function tdraw(){const b=document.getElementById('tbox');
+  b.innerHTML='<div class="sws">'+T.map((t,i)=>`<button data-c="${i}" aria-pressed="${i===pend.i}"><i style="background:${t.sw||`hsl(${t.h} ${t.s}% 70%)`}"></i>${t.n}</button>`).join('')+'</div><select id="tm" aria-label="表示モード"><option value="auto">端末に合わせる</option><option value="light">ライト</option><option value="dark">ダーク</option></select><button id="tok">適用</button>';
+  const m=b.querySelector('#tm');m.value=pend.mode;m.onchange=()=>pend.mode=m.value;
+  b.querySelectorAll('[data-c]').forEach(x=>x.onclick=()=>{pend.i=+x.dataset.c;tdraw()});
+  b.querySelector('#tok').onclick=()=>{TH={...pend};applyT();b.hidden=true;try{localStorage.setItem('oshi-admin-theme',JSON.stringify(TH))}catch(e){}}}
+document.getElementById('topen').onclick=()=>{const b=document.getElementById('tbox');b.hidden=!b.hidden;pend={...TH};tdraw()};
+mq.addEventListener('change',applyT);applyT();
+</script>
 <script type="module">
 const U='https://www.gstatic.com/firebasejs/12.0.0/';
 const $=s=>document.querySelector(s),m=$('#m'),say=t=>$('#msg').textContent=t;
