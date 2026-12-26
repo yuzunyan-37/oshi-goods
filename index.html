@@ -585,7 +585,7 @@ async function authLogout(){
   AU.msg='';try{await AU.m.signOut(AU.auth)}catch(e){AU.msg=authErr(e)}authRender()}
 function authView(){
   const head=`<button class="bk" onclick="openSet()">‹ 設定</button><h1>アカウント</h1>`;
-  const note=`<p class="sub" style="margin-top:14px">クラウドに保存するのは、表示名・ユーザーID・最終ログイン・フレンド情報だけです。グッズのデータは、この端末の中にあります。ログアウトしても消えません。</p>`;
+  const note=`<p class="sub" style="margin-top:14px">クラウドに保存するのは、プロフィール・フレンド情報・操作履歴と、共有に選んだグッズだけです。元のグッズは、この端末の中にあります。ログアウトしても消えません。</p>`;
   const msg=AU.msg?`<p role="status" style="margin-top:12px">${esc(AU.msg)}</p>`:'';
   if(AU.st==='unsupported')return head+`<div class="empty">Googleログインは、公開版(GitHub)のアプリで使えます。</div>`;
   if(AU.st==='loading')return head+`<div class="empty">読み込み中です…</div>`;
@@ -593,7 +593,7 @@ function authView(){
   if(AU.user)return head+`<div class="empty" style="text-align:left;overflow-wrap:anywhere"><b>ログイン中</b><br>${esc(AU.user.displayName||'')}<br>${esc(AU.user.email||'')}</div><button class="pri" onclick="authLogout()">ログアウト</button>${msg}${note}`;
   return head+`<button class="pri" onclick="authLogin()" ${AU.busy?'disabled':''}>${AU.busy?'ログイン画面を開いています…':'Googleアカウントでログイン'}</button>${msg}${note}`}
 /* ---- フレンド・ブロック(Firestore)。端末のグッズには触れない ---- */
-let FS={me:null,l:{incoming:[],outgoing:[],friends:[]},blocks:[],res:undefined,q:'',err:''},F=null,D=null,subs=[],frGen=0;
+let FS={me:null,l:{incoming:[],outgoing:[],friends:[]},blocks:[],out:[],inn:[],log:[],res:undefined,q:'',err:''},F=null,D=null,subs=[],frGen=0;
 const dnorm=s=>String(s||'').normalize('NFKC').replace(/\D/g,'');
 const fp=d=>d.replace(/^(\d{3})(\d{0,3})(\d{0,4})$/,(m,a,b,c)=>a+(b?'-'+b:'')+(c?'-'+c:''));
 const myId=()=>AU.user.uid,pid=u=>[myId(),u].sort().join('_'),ref=(c,i)=>F.doc(D,c,i);
@@ -601,7 +601,7 @@ const frShow=()=>{if(view==='friends'||view==='me')render()};
 const frFail=e=>{FS.err='通信か権限のエラーです('+((e&&e.code)||'不明')+')';frShow()};
 function friendsLoad(){frShow()}
 async function frStart(){
-  const g=++frGen;subs.forEach(f=>f());subs=[];Object.assign(FS,{me:null,l:{incoming:[],outgoing:[],friends:[]},blocks:[],res:undefined,q:'',err:''});frShow();
+  const g=++frGen;subs.forEach(f=>f());subs=[];Object.assign(FS,{me:null,l:{incoming:[],outgoing:[],friends:[]},blocks:[],out:[],inn:[],log:[],res:undefined,q:'',err:''});frShow();
   if(!AU.user||!F)return;
   try{
     const u=myId(),r=ref('users',u);let s=await F.getDoc(r);
@@ -615,11 +615,13 @@ async function frStart(){
     FS.me={uid:u,name:s.data().name,code:s.data().code};frShow();
     subs.push(F.onSnapshot(F.query(F.collection(D,'pairs'),F.where('users','array-contains',u)),async q=>{
       const l={incoming:[],outgoing:[],friends:[]};
-      for(const d of q.docs){const p=d.data(),o=p.users.find(x=>x!==u),x={uid:o,name:p.n[o]};
+      for(const d of q.docs){const p=d.data(),o=p.users.find(x=>x!==u),x={uid:o,name:p.n[o],since:p.at};
         if(p.status==='friend'){try{const t=(await F.getDoc(ref('users',o))).data();x.name=t.name;x.code=t.code;x.last=t.last}catch(e){}l.friends.push(x)}
         else l[p.from===u?'outgoing':'incoming'].push(x)}
-      if(g===frGen){FS.l=l;frShow()}},frFail));
+      if(g===frGen){if(FS.l.friends.some(a=>!l.friends.some(b=>b.uid===a.uid)))closeS();FS.l=l;frShow()}},frFail));
     subs.push(F.onSnapshot(F.query(F.collection(D,'blocks'),F.where('by','==',u)),q=>{FS.blocks=q.docs.map(d=>d.data());frShow()},frFail));
+    const watch=(c,field,key)=>subs.push(F.onSnapshot(F.query(F.collection(D,c),F.where(field,'==',u)),q=>{if(key==='inn'&&seen.length&&q.docChanges().length){seen=[];closeS()}FS[key]=q.docs.map(d=>d.data());frShow()},frFail));
+    watch('shares','owner','out');watch('shares','viewer','inn');watch('logs','actor','log');
   }catch(e){frFail(e)}
 }
 function frView(){
@@ -635,18 +637,18 @@ function frView(){
   ${r===undefined?'':r===null?'<p class="sub">見つかりませんでした。</p>':row(r,btn('申請','send','res',0)+btn('ブロック','block','res',0,'dg'))}
   ${sec('届いた申請',FS.l.incoming,(x,i)=>row(x,btn('承認','accept','incoming',i)+btn('断る','remove','incoming',i,'gh')+btn('ブロック','block','incoming',i,'dg')))}
   ${sec('送った申請',FS.l.outgoing,(x,i)=>row(x,btn('取り消す','remove','outgoing',i,'gh')))}
-  ${sec('フレンド',FS.l.friends,(x,i)=>row(x,btn('解除','remove','friends',i,'gh')+btn('ブロック','block','friends',i,'dg')))}
-  ${sec('ブロック中',FS.blocks,(x,i)=>row(x,btn('ブロック解除','unblock','blocks',i,'gh')))}`}
+  ${sec('フレンド',FS.l.friends,(x,i)=>row(x,`<button class="sm" onclick="shOpen('${x.uid}')">共有</button>`+btn('解除','remove','friends',i,'gh')+btn('ブロック','block','friends',i,'dg')))}
+  ${sec('ブロック中',FS.blocks,(x,i)=>row(x,btn('ブロック解除','unblock','blocks',i,'gh')))}${shView()}`}
 function frAct(act,k,i){
   const x=k==='res'?FS.res:k==='blocks'?FS.blocks[i]:FS.l[k][i];if(!x)return;
   const run=async()=>{try{
     const o=act==='unblock'?x.to:x.uid,p=ref('pairs',pid(o));
     if(act==='send')await F.setDoc(p,{users:[myId(),o].sort(),from:myId(),status:'pending',n:{[myId()]:FS.me.name,[o]:x.name},at:F.serverTimestamp()});
     else if(act==='accept')await F.updateDoc(p,{status:'friend'});
-    else if(act==='remove')await F.deleteDoc(p);
+    else if(act==='remove'){const b=F.writeBatch(D);b.delete(p);if(k==='friends')logOp(b,o,'unfriend');await b.commit()}
     else if(act==='unblock')await F.deleteDoc(ref('blocks',myId()+'_'+o));
     else{const b=F.writeBatch(D);b.set(ref('blocks',myId()+'_'+o),{by:myId(),to:o,name:x.name,at:F.serverTimestamp()});
-      if([...FS.l.incoming,...FS.l.outgoing,...FS.l.friends].some(y=>y.uid===o))b.delete(p);await b.commit()}
+      if([...FS.l.incoming,...FS.l.outgoing,...FS.l.friends].some(y=>y.uid===o))b.delete(p);logOp(b,o,'block');await b.commit()}
     FS.res=undefined;toast('完了しました');frShow();
   }catch(e){toast('できませんでした(すでに申請中か、相手の設定による可能性があります)')}};
   if(act==='block'||(act==='remove'&&k==='friends'))confirmDlg('「'+esc(x.name)+'」を'+(act==='block'?'ブロック':'フレンド解除')+'しますか？',run,'実行',1);else run()}
@@ -658,6 +660,51 @@ async function frName(){
   const n=$('#fnick').value.trim().slice(0,20)||'ユーザー';
   try{const b=F.writeBatch(D);b.update(ref('users',myId()),{name:n});b.update(ref('codes',FS.me.code),{name:n});await b.commit();FS.me.name=n;toast('保存しました');render()}catch(e){frFail(e)}}
 async function copyId(){try{await navigator.clipboard.writeText(FS.me.code);toast('コピーしました')}catch(e){toast('コピーできませんでした')}}
+/* ---- グッズ共有 ---- */
+const SF=['name','work','chara','genre','period','size','qty','wish','img'];
+const okImg=v=>/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]*$/.test(v)?v:'';
+const shData=i=>Object.fromEntries(SF.map(k=>[k,k==='qty'?Number(i[k])||1:k==='wish'?!!i[k]:k==='img'?okImg(i[k]||''):String(i[k]||'')]));
+const gref=(o,id)=>F.doc(D,'sharedItems',o,'goods',id);
+const shared=id=>(FS.out||[]).some(s=>s.status==='active'&&s.items.includes(id));
+const friendOf=u=>FS.l.friends.find(f=>f.uid===u);
+const liveShare=(s,u)=>{const f=friendOf(u);return s.status==='active'&&f&&f.since&&s.since&&f.since.isEqual(s.since)};
+function logOp(b,target,action){const r=F.doc(F.collection(D,'logs'));b.set(r,{actor:myId(),target,action,at:F.serverTimestamp()});return r.id}
+const basePut=put,baseDel=del;
+put=function(i){basePut(i);if(F&&FS.me&&shared(i.id))(i.del||i.copied?F.deleteDoc(gref(myId(),i.id)):F.setDoc(gref(myId(),i.id),shData(i))).catch(frFail)};
+del=function(id){baseDel(id);if(F&&FS.me&&shared(id))F.deleteDoc(gref(myId(),id)).catch(frFail)};
+function shOpen(u){
+  const f=friendOf(u);if(!f)return;const s=FS.out.find(x=>x.viewer===u),on=s&&liveShare(s,u)?s.items:[];
+  sheet(`<h2>${esc(f.name)}に見せるグッズ</h2><p class="sub">メモ・定価・入手先は共有しません。コピーしたグッズは選べません。</p>${live().filter(i=>!i.copied).map(i=>`<label class="rb"><span>${esc(i.name)}</span><input type="checkbox" class="shc" value="${esc(i.id)}" ${on.includes(i.id)?'checked':''}></label>`).join('')}<button class="pri" id="shb" onclick="shSave('${u}')">適用</button>`)}
+async function shSave(u,stop){
+  const f=friendOf(u),old=FS.out.find(x=>x.viewer===u);
+  const ids=stop?[]:[...document.querySelectorAll('.shc:checked')].map(c=>c.value);
+  if(ids.length>200){toast('共有は1人200件までです');return}
+  try{
+    for(const id of ids)await F.setDoc(gref(myId(),id),shData(items.find(i=>i.id===id)));
+    const b=F.writeBatch(D),on=ids.length>0,log=logOp(b,u,!on?'stop':old&&old.status==='active'?'change':'share');
+    b.set(ref('shares',myId()+'_'+u),{owner:myId(),viewer:u,ownerName:FS.me.name,viewerName:f?f.name:old.viewerName,items:ids,perm:'view',status:on?'active':'stopped',since:on?f.since:old.since,start:on&&old&&liveShare(old,u)?old.start:F.serverTimestamp(),log});
+    await b.commit();
+    for(const id of old?old.items:[])if(!ids.includes(id)&&!FS.out.some(s=>s.viewer!==u&&s.status==='active'&&s.items.includes(id)))await F.deleteDoc(gref(myId(),id));
+    closeS();toast(on?'共有しました':'共有を解除しました');
+  }catch(e){toast('できませんでした('+(e.code||'通信エラー')+')')}}
+let seen=[];
+async function shSee(o){
+  const s=FS.inn.find(x=>x.owner===o);if(!s||!liveShare(s,o))return;
+  seen=[];for(const id of s.items){try{const d=await F.getDocFromServer(gref(o,id));if(d.exists())seen.push(d.data())}catch(e){}}
+  sheet(`<p class="sub">情報管理者:${esc(friendOf(o)?.name||s.ownerName)}</p><h2>共有されたグッズ</h2>${seen.map((i,k)=>`<div class="mycard">${okImg(i.img)?`<img class="pv" src="${okImg(i.img)}" alt="">`:''}<b>${esc(i.name)}</b><p class="sub">${['work','chara','genre','period','size'].map(x=>esc(i[x])).filter(Boolean).join(' / ')}<br>×${Number(i.qty)||1}${i.wish?'(購入予定)':''}</p><button class="sm" onclick="shCopy(${k})">自分用にコピー</button></div>`).join('')||'<p>表示できるグッズはありません。</p>'}`)}
+function shCopy(k){
+  const x=seen[k];if(!x||!db)return toast('コピーできませんでした');
+  const i={...shData(x),id:uid(),name:String(x.name||'')||nextUntitled(),shop:'',price:'',memo:'',feat:null,folders:[],at:Date.now(),copied:true};
+  const t=db.transaction('g','readwrite');t.objectStore('g').add(i);
+  t.oncomplete=()=>{items.unshift(i);render();toast('コピーしました(共有不可)')};t.onabort=()=>toast('コピーを保存できませんでした')}
+function shView(){
+  const day=t=>t?t.toDate().toLocaleDateString('ja-JP'):'';
+  const names=ids=>ids.map(id=>esc(items.find(i=>i.id===id)?.name||'(この端末にないグッズ)')).join('、');
+  const out=FS.out.map(s=>{const f=friendOf(s.viewer),on=liveShare(s,s.viewer);return `<div class="mycard"><b>${esc(f?f.name:s.viewerName)}</b><p class="sub">ID:${f&&f.code?fp(f.code):'—'}<br>グッズ:${on?names(s.items):'なし'}<br>権限:閲覧のみ / 開始:${day(s.start)}<br>最終ログイン:${day(f&&f.last)||'—'}<br>状態:${on?'共有中':'停止'}</p>${f?`<button class="sm" onclick="shOpen('${s.viewer}')">変更</button>`:''}${on?`<button class="sm dg" onclick="confirmDlg('共有を解除しますか？',()=>shSave('${s.viewer}',1),'解除',1)">解除</button>`:''}</div>`}).join('');
+  const inn=FS.inn.filter(s=>liveShare(s,s.owner)).map(s=>`<button class="rb" onclick="shSee('${s.owner}')"><span>情報管理者:${esc(friendOf(s.owner).name)}</span><small>${s.items.length}件 ›</small></button>`).join('');
+  const act={share:'共有開始',change:'権限・対象の変更',stop:'共有解除',unfriend:'フレンド解除で停止',block:'ブロックで停止'};
+  const log=[...FS.log].sort((a,b)=>(b.at?.seconds||0)-(a.at?.seconds||0)).slice(0,30).map(l=>`<p class="sub">${day(l.at)} ${act[l.action]||''} ${esc(friendOf(l.target)?.name||'')}</p>`).join('');
+  return `<h2>共有している相手</h2>${out||'<p class="sub">フレンドの「共有」から始められます。</p>'}<h2>共有されたグッズ</h2>${inn||'<p class="sub">ありません。</p>'}<h2>操作履歴</h2>${log||'<p class="sub">ありません。</p>'}`}
 /* ---- チェッカー(持ってる/持ってないの確認表) ---- */
 let checks=[],cfolders=[],ckf=null,ckSelMode=false,ckSel=new Set(),cflt='all',ckTo='',pgn=0,ckImgs=[],ckIds=[],ckEImg=null,pgT=0;
 function ckLoadF(){try{cfolders=JSON.parse(localStorage.getItem('oshi-cfolders')||'[]')}catch(e){cfolders=[]}}
@@ -762,7 +809,7 @@ function ckTrashF(id){const f=ckBy(id);if(!f)return;const n=spDescAll('c',id).le
   sheet(`<h2 style="margin-top:0">${ic('folder',20)} ${esc(f.name)}</h2><p class="sub">ゴミ箱の中のチェッカーのフォルダです。</p><div class="kv"><small>元の場所</small><div>${esc(ckCrumb(f.parent)||'チェッカー直下')}</div></div><div class="kv"><small>中のフォルダ</small><div>${n}個</div></div><div class="kv"><small>入っていた項目</small><div>${m}件(項目自体は消えていません)</div></div>${pn}<button class="pri" onclick="restoreFolder('c','${id}')">元に戻す(復元)</button><button class="pri danger" style="border:1px solid #d6456b" onclick="ckAskPermF('${id}')">完全に削除する</button>`)}
 function ckAskPermF(id){confirmDlg('このフォルダを完全に削除しますか？<br><small>元に戻せません。入っていた項目自体は消えません。</small>',()=>{permFolder('c',id);closeS();render()},'完了',1)}
 const ckRestoreF=id=>restoreFolder('c',id);
-const APP_VER='v1.22(12/24 フレンド機能)';
+const APP_VER='v1.23(12/24 グッズ共有)';
 /* ---- アイコン ---- */
 const IP={
 home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
