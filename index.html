@@ -593,7 +593,7 @@ function authView(){
   if(AU.user)return head+`<div class="empty" style="text-align:left;overflow-wrap:anywhere"><b>ログイン中</b><br>${esc(AU.user.displayName||'')}<br>${esc(AU.user.email||'')}</div><button class="pri" onclick="authLogout()">ログアウト</button>${msg}${note}`;
   return head+`<button class="pri" onclick="authLogin()" ${AU.busy?'disabled':''}>${AU.busy?'ログイン画面を開いています…':'Googleアカウントでログイン'}</button>${msg}${note}`}
 /* ---- フレンド・ブロック(Firestore)。端末のグッズには触れない ---- */
-let FS={me:null,l:{incoming:[],outgoing:[],friends:[]},blocks:[],out:[],inn:[],log:[],res:undefined,q:'',err:''},F=null,D=null,subs=[],frGen=0;
+let FS={me:null,l:{incoming:[],outgoing:[],friends:[]},blocks:[],out:[],inn:[],log:[],res:undefined,q:'',err:'',san:null},F=null,D=null,subs=[],frGen=0;
 const dnorm=s=>String(s||'').normalize('NFKC').replace(/\D/g,'');
 const fp=d=>d.replace(/^(\d{3})(\d{0,3})(\d{0,4})$/,(m,a,b,c)=>a+(b?'-'+b:'')+(c?'-'+c:''));
 const myId=()=>AU.user.uid,pid=u=>[myId(),u].sort().join('_'),ref=(c,i)=>F.doc(D,c,i);
@@ -601,7 +601,7 @@ const frShow=()=>{if(view==='friends'||view==='me')render()};
 const frFail=e=>{FS.err='通信か権限のエラーです('+((e&&e.code)||'不明')+')';frShow()};
 function friendsLoad(){frShow()}
 async function frStart(){
-  const g=++frGen;subs.forEach(f=>f());subs=[];Object.assign(FS,{me:null,l:{incoming:[],outgoing:[],friends:[]},blocks:[],out:[],inn:[],log:[],res:undefined,q:'',err:''});frShow();
+  const g=++frGen;subs.forEach(f=>f());subs=[];Object.assign(FS,{me:null,l:{incoming:[],outgoing:[],friends:[]},blocks:[],out:[],inn:[],log:[],res:undefined,q:'',err:'',san:null});frShow();
   if(!AU.user||!F)return;
   try{
     const u=myId(),r=ref('users',u);let s=await F.getDoc(r);
@@ -620,13 +620,16 @@ async function frStart(){
         else l[p.from===u?'outgoing':'incoming'].push(x)}
       if(g===frGen){if(FS.l.friends.some(a=>!l.friends.some(b=>b.uid===a.uid)))closeS();FS.l=l;frShow()}},frFail));
     subs.push(F.onSnapshot(F.query(F.collection(D,'blocks'),F.where('by','==',u)),q=>{FS.blocks=q.docs.map(d=>d.data());frShow()},frFail));
+    subs.push(F.onSnapshot(ref('sanctions',u),d=>{FS.san=d.exists()?d.data():null;frShow()},frFail));
     const watch=(c,field,key)=>subs.push(F.onSnapshot(F.query(F.collection(D,c),F.where(field,'==',u)),q=>{if(key==='inn'&&seen.length&&q.docChanges().length){seen=[];closeS()}FS[key]=q.docs.map(d=>d.data());frShow()},frFail));
     watch('shares','owner','out');watch('shares','viewer','inn');watch('logs','actor','log');
   }catch(e){frFail(e)}
 }
 function frView(){
-  const head=`<button class="bk" onclick="go('me')">‹ マイページ</button><h1>フレンド</h1>${FS.err?`<p role="alert">${esc(FS.err)}</p>`:''}`;
+  const z=FS.san,stop=z&&z.status==='suspended'&&(!z.until||z.until.toDate()>new Date());
+  const head=`<button class="bk" onclick="go('me')">‹ マイページ</button><h1>フレンド</h1>${z?.warn?`<p role="alert">運営からの警告:${esc(z.warn)}</p>`:''}${FS.err?`<p role="alert">${esc(FS.err)}</p>`:''}`;
   if(!FS.me)return head+`<div class="empty">${AU.user?'準備中です…':'フレンド機能は、Googleログインをすると使えます。'}</div><button class="pri" onclick="go('acc')">アカウントを開く</button>`;
+  if(stop)return head+`<div class="empty">フレンドと共有の利用が停止されています(${z.until?z.until.toDate().toLocaleDateString('ja-JP')+'まで':'期限なし'})。<br>理由:${esc(z.reason)}<br>端末のグッズは、そのまま使えます。</div>`;
   const row=(x,acts)=>`<div class="fr2"><div class="av">${esc(Array.from(x.name||'?')[0])}</div><div class="fm"><b>${esc(x.name)}</b><small>${x.code?fp(x.code):''}${x.last?' 最終ログイン '+x.last.toDate().toLocaleDateString('ja-JP'):''}</small></div>${acts}</div>`;
   const btn=(label,act,k,i,c='')=>`<button class="sm ${c}" onclick="frAct('${act}','${k}',${i})">${label}</button>`;
   const sec=(t,a,f)=>`<h2>${t}(${a.length})</h2>${a.map(f).join('')||'<p class="sub">ありません。</p>'}`;
@@ -637,7 +640,7 @@ function frView(){
   ${r===undefined?'':r===null?'<p class="sub">見つかりませんでした。</p>':row(r,btn('申請','send','res',0)+btn('ブロック','block','res',0,'dg'))}
   ${sec('届いた申請',FS.l.incoming,(x,i)=>row(x,btn('承認','accept','incoming',i)+btn('断る','remove','incoming',i,'gh')+btn('ブロック','block','incoming',i,'dg')))}
   ${sec('送った申請',FS.l.outgoing,(x,i)=>row(x,btn('取り消す','remove','outgoing',i,'gh')))}
-  ${sec('フレンド',FS.l.friends,(x,i)=>row(x,`<button class="sm" onclick="shOpen('${x.uid}')">共有</button>`+btn('解除','remove','friends',i,'gh')+btn('ブロック','block','friends',i,'dg')))}
+  ${sec('フレンド',FS.l.friends,(x,i)=>row(x,`<button class="sm" onclick="shOpen('${x.uid}')">共有</button>`+btn('解除','remove','friends',i,'gh')+`<button class="sm gh" onclick="repOpen('${x.uid}')">通報</button>`+btn('ブロック','block','friends',i,'dg')))}
   ${sec('ブロック中',FS.blocks,(x,i)=>row(x,btn('ブロック解除','unblock','blocks',i,'gh')))}${shView()}`}
 function frAct(act,k,i){
   const x=k==='res'?FS.res:k==='blocks'?FS.blocks[i]:FS.l[k][i];if(!x)return;
@@ -652,6 +655,9 @@ function frAct(act,k,i){
     FS.res=undefined;toast('完了しました');frShow();
   }catch(e){toast('できませんでした(すでに申請中か、相手の設定による可能性があります)')}};
   if(act==='block'||(act==='remove'&&k==='friends'))confirmDlg('「'+esc(x.name)+'」を'+(act==='block'?'ブロック':'フレンド解除')+'しますか？',run,'実行',1);else run()}
+function repOpen(u){sheet(`<h2>通報</h2><p class="sub">運営が内容を確認します。同じ相手への通報は1回だけです。</p><input type="text" id="rep" maxlength="500" placeholder="理由"><button class="pri" onclick="repSend('${u}')">送信</button>`)}
+async function repSend(u){const t=$('#rep').value.trim();if(!t)return toast('理由を入力してください');
+  try{await F.setDoc(ref('reports',myId()+'_'+u),{from:myId(),target:u,reason:t,at:F.serverTimestamp(),status:'open'});closeS();toast('通報しました')}catch(e){toast('送れませんでした(すでに通報済みの可能性があります)')}}
 function fidIn(el){FS.q=dnorm(el.value).slice(0,10);el.value=fp(FS.q)}
 async function friendsFind(){
   if(FS.q.length!==10){toast('ユーザーIDは10桁の数字です');return}
@@ -809,7 +815,7 @@ function ckTrashF(id){const f=ckBy(id);if(!f)return;const n=spDescAll('c',id).le
   sheet(`<h2 style="margin-top:0">${ic('folder',20)} ${esc(f.name)}</h2><p class="sub">ゴミ箱の中のチェッカーのフォルダです。</p><div class="kv"><small>元の場所</small><div>${esc(ckCrumb(f.parent)||'チェッカー直下')}</div></div><div class="kv"><small>中のフォルダ</small><div>${n}個</div></div><div class="kv"><small>入っていた項目</small><div>${m}件(項目自体は消えていません)</div></div>${pn}<button class="pri" onclick="restoreFolder('c','${id}')">元に戻す(復元)</button><button class="pri danger" style="border:1px solid #d6456b" onclick="ckAskPermF('${id}')">完全に削除する</button>`)}
 function ckAskPermF(id){confirmDlg('このフォルダを完全に削除しますか？<br><small>元に戻せません。入っていた項目自体は消えません。</small>',()=>{permFolder('c',id);closeS();render()},'完了',1)}
 const ckRestoreF=id=>restoreFolder('c',id);
-const APP_VER='v1.23(12/24 グッズ共有)';
+const APP_VER='v1.24(12/26 通報・処分)';
 /* ---- アイコン ---- */
 const IP={
 home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
