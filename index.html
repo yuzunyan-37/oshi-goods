@@ -585,7 +585,7 @@ async function authLogout(){
   AU.msg='';try{await AU.m.signOut(AU.auth)}catch(e){AU.msg=authErr(e)}authRender()}
 function authView(){
   const head=`<button class="bk" onclick="openSet()">‹ 設定</button><h1>アカウント</h1>`;
-  const note=`<p class="sub" style="margin-top:14px">クラウドに保存するのは、プロフィール・フレンド情報・操作履歴と、共有に選んだグッズだけです。元のグッズは、この端末の中にあります。ログアウトしても消えません。</p>`;
+  const note=`<p class="sub" style="margin-top:14px">クラウドに保存するのは、プロフィール・フレンド情報・操作履歴・送った問い合わせと、共有に選んだグッズだけです。元のグッズは、この端末の中にあります。ログアウトしても消えません。</p>`;
   const msg=AU.msg?`<p role="status" style="margin-top:12px">${esc(AU.msg)}</p>`:'';
   if(AU.st==='unsupported')return head+`<div class="empty">Googleログインは、公開版(GitHub)のアプリで使えます。</div>`;
   if(AU.st==='loading')return head+`<div class="empty">読み込み中です…</div>`;
@@ -640,7 +640,7 @@ function frView(){
   ${r===undefined?'':r===null?'<p class="sub">見つかりませんでした。</p>':row(r,btn('申請','send','res',0)+btn('ブロック','block','res',0,'dg'))}
   ${sec('届いた申請',FS.l.incoming,(x,i)=>row(x,btn('承認','accept','incoming',i)+btn('断る','remove','incoming',i,'gh')+btn('ブロック','block','incoming',i,'dg')))}
   ${sec('送った申請',FS.l.outgoing,(x,i)=>row(x,btn('取り消す','remove','outgoing',i,'gh')))}
-  ${sec('フレンド',FS.l.friends,(x,i)=>row(x,`<button class="sm" onclick="shOpen('${x.uid}')">共有</button>`+btn('解除','remove','friends',i,'gh')+`<button class="sm gh" onclick="repOpen('${x.uid}')">通報</button>`+btn('ブロック','block','friends',i,'dg')))}
+  ${sec('フレンド',FS.l.friends,(x,i)=>row(x,`<button class="sm" onclick="shOpen('${x.uid}')">共有</button>`+btn('解除','remove','friends',i,'gh')+`<button class="sm gh" onclick="inqOpen('${x.uid}')">通報</button>`+btn('ブロック','block','friends',i,'dg')))}
   ${sec('ブロック中',FS.blocks,(x,i)=>row(x,btn('ブロック解除','unblock','blocks',i,'gh')))}${shView()}`}
 function frAct(act,k,i){
   const x=k==='res'?FS.res:k==='blocks'?FS.blocks[i]:FS.l[k][i];if(!x)return;
@@ -655,9 +655,31 @@ function frAct(act,k,i){
     FS.res=undefined;toast('完了しました');frShow();
   }catch(e){toast('できませんでした(すでに申請中か、相手の設定による可能性があります)')}};
   if(act==='block'||(act==='remove'&&k==='friends'))confirmDlg('「'+esc(x.name)+'」を'+(act==='block'?'ブロック':'フレンド解除')+'しますか？',run,'実行',1);else run()}
-function repOpen(u){sheet(`<h2>通報</h2><p class="sub">運営が内容を確認します。同じ相手への通報は1回だけです。</p><input type="text" id="rep" maxlength="500" placeholder="理由"><button class="pri" onclick="repSend('${u}')">送信</button>`)}
-async function repSend(u){const t=$('#rep').value.trim();if(!t)return toast('理由を入力してください');
-  try{await F.setDoc(ref('reports',myId()+'_'+u),{from:myId(),target:u,reason:t,at:F.serverTimestamp(),status:'open'});closeS();toast('通報しました')}catch(e){toast('送れませんでした(すでに通報済みの可能性があります)')}}
+const CATS=['ユーザー間のトラブル','不適切な画像・投稿','迷惑行為','QRコード・共有機能に関する問題','アカウントに関する問題','課金・決済に関する問題','不具合・エラー','その他'];
+let inqNo='',inqBusy=false;
+function inqOpen(target=''){
+  if(!FS.me){toast('問い合わせにはGoogleログインが必要です');go('acc');return}
+  const d=new Date();inqNo='Q'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'-'+Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('');
+  sheet(`<h2>通報・問い合わせ</h2><p class="sub">送信者:${esc(FS.me.name)}(ID:${fp(FS.me.code)})</p><label class="f" for="qc">理由(必須)</label><select id="qc"><option value="">選んでください</option>${CATS.map(c=>`<option>${c}</option>`).join('')}</select><label class="f" for="qb">詳しい説明(必須)</label><textarea id="qb" rows="5" maxlength="2000"></textarea><label class="f" for="qf">画像(任意・1枚)</label><input type="file" id="qf" accept="image/jpeg,image/png,image/webp"><button class="pri" id="qs" onclick="inqSend('${target}')">送信</button>`)}
+async function inqImg(f){
+  if(!/^image\/(jpeg|png|webp)$/.test(f.type)||f.size>10e6)throw {msg:'画像はJPEG・PNG・WebPで、10MBまでです'};
+  const m=await createImageBitmap(f),k=Math.min(1,800/Math.max(m.width,m.height)),c=document.createElement('canvas');c.width=m.width*k;c.height=m.height*k;
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(m,0,0,c.width,c.height);
+  for(const q of [.75,.5,.3]){const u=c.toDataURL('image/jpeg',q);if(u.length<290000)return u}
+  throw {msg:'画像が大きすぎます'}}
+async function inqSend(target){
+  const category=$('#qc').value,body=$('#qb').value.trim(),f=$('#qf').files[0],btn=$('#qs');
+  if(!category||!body)return toast('理由と説明を入力してください');
+  if(inqBusy)return;inqBusy=true;btn.disabled=true;
+  try{
+    const img=f?await inqImg(f):'',b=F.writeBatch(D);
+    b.set(ref('reports',inqNo),{no:inqNo,from:myId(),code:FS.me.code,name:FS.me.name,target,category,body,at:F.serverTimestamp(),status:'open',assignee:'',hasImg:!!img});
+    if(img)b.set(F.doc(D,'reports',inqNo,'files','img'),{data:img});
+    await b.commit();sheet(`<h2>送信しました</h2><p>問い合わせ番号<br><b>${inqNo}</b></p><button class="pri" onclick="closeS()">閉じる</button>`)
+  }catch(e){toast(e.msg||'送れませんでした。通信を確認してください');btn.disabled=false}
+  inqBusy=false}
+const inqRender=render;
+render=function(){inqRender();if(view==='me')document.querySelector('main').insertAdjacentHTML('beforeend','<button class="pri" onclick="inqOpen()">通報・問い合わせ</button>')};
 function fidIn(el){FS.q=dnorm(el.value).slice(0,10);el.value=fp(FS.q)}
 async function friendsFind(){
   if(FS.q.length!==10){toast('ユーザーIDは10桁の数字です');return}
@@ -815,7 +837,7 @@ function ckTrashF(id){const f=ckBy(id);if(!f)return;const n=spDescAll('c',id).le
   sheet(`<h2 style="margin-top:0">${ic('folder',20)} ${esc(f.name)}</h2><p class="sub">ゴミ箱の中のチェッカーのフォルダです。</p><div class="kv"><small>元の場所</small><div>${esc(ckCrumb(f.parent)||'チェッカー直下')}</div></div><div class="kv"><small>中のフォルダ</small><div>${n}個</div></div><div class="kv"><small>入っていた項目</small><div>${m}件(項目自体は消えていません)</div></div>${pn}<button class="pri" onclick="restoreFolder('c','${id}')">元に戻す(復元)</button><button class="pri danger" style="border:1px solid #d6456b" onclick="ckAskPermF('${id}')">完全に削除する</button>`)}
 function ckAskPermF(id){confirmDlg('このフォルダを完全に削除しますか？<br><small>元に戻せません。入っていた項目自体は消えません。</small>',()=>{permFolder('c',id);closeS();render()},'完了',1)}
 const ckRestoreF=id=>restoreFolder('c',id);
-const APP_VER='v1.24(12/26 通報・処分)';
+const APP_VER='v1.25(12/27 問い合わせ)';
 /* ---- アイコン ---- */
 const IP={
 home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
