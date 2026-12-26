@@ -10,9 +10,14 @@ button[aria-current],#add,#go,#save,#done,#in,#tok{background:var(--pk);border-c
 #theme{margin-top:24px;text-align:center}.sws{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}.sws button{margin:0;padding:8px 4px;color:var(--tx)}.sws [aria-pressed=true]{border:3px solid var(--pk)}.sws i{display:inline-block;width:16px;height:16px;border-radius:50%;margin-right:6px;vertical-align:-2px;border:1px solid var(--ln)}
 #out{color:var(--sub);box-shadow:none}input,select{width:100%;border-radius:14px}
 .c{background:var(--card);border-radius:20px;padding:16px;margin:12px 0;box-shadow:0 3px 14px var(--sh)}#msg{text-align:center;color:var(--pk);font-weight:700}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}.top h1{text-align:left;margin:0;font-size:28px;line-height:1.3;display:flex;gap:10px;align-items:center;letter-spacing:.04em}.top small{font-size:13px}
+details{position:relative;text-align:right}summary{list-style:none;cursor:pointer;border:1.5px solid var(--pk);border-radius:999px;padding:6px 14px;font-weight:700;color:var(--pk);white-space:nowrap}details button{position:absolute;right:0;top:110%;z-index:2;white-space:nowrap}
+.hero{display:flex;align-items:center;justify-content:space-between;gap:8px;border-radius:26px;padding:16px 12px 0 20px;margin:16px 0 10px;background:linear-gradient(120deg,var(--ln),var(--bg2));min-height:104px}.hero h2{margin:0;color:var(--tx);font-size:22px}.hero p{margin:0 0 16px;font-size:13px}.hero svg{flex:none;align-self:flex-end}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}.row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border-radius:18px;margin:0 0 10px;padding:14px;color:var(--tx);border:1.5px solid var(--ln);background:var(--card)}.row span{flex:1;min-width:0;line-height:1.5}.row small{display:block;color:var(--sub);font-weight:400}.row b{display:block;font-size:22px}.row::after{content:"›";color:var(--pk);font-size:26px}.stats .row{margin:0;gap:8px;padding:12px 10px;font-size:13px}
+.ic{flex:none;width:34px;height:34px;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}footer{text-align:center;color:var(--pk);letter-spacing:.2em;margin-top:24px;border-top:1px solid var(--ln);padding-top:8px}
+.sws+select{margin-top:4px}
 </style></head><body>
-<h1>COLULU<small>運営ルーム</small></h1><p id="msg" role="status"></p><main id="m">読み込み中です…</main>
-<div id="theme"><button id="topen">テーマ</button><div id="tbox" hidden></div></div>
+<div class="top"><h1><svg width="38" height="34" viewBox="0 0 24 22" fill="#f7c95c" aria-hidden="true"><path d="M2 6l5 4 5-8 5 8 5-4-2 12H4z"/></svg><span>COLULU<small>Management System</small></span></h1><div id="badge"></div></div><p id="msg" role="status"></p><main id="m">読み込み中です…</main><footer>COLULU</footer>
 <script>
 const T=[['ピンク',338,85,55],['ローズ',355,70,52],['コーラル',12,85,52],['ピーチ',25,90,46],['クリーム',45,90,38],['レモン',55,85,34],['ライム',85,60,34],['ミント',150,55,34],['ターコイズ',175,65,32],['水色',200,75,42],['スカイ',215,80,48],['コバルト',230,70,55],['ラベンダー',260,65,58],['ライラック',285,55,52],['ベリー',310,55,48],['ベージュ',30,35,40],
 ['白',0,0,38,{sw:'#fff',l:{bg:'hsl(0 0% 93%)',bg2:'hsl(0 0% 89%)',card:'hsl(0 0% 98%)',pk:'hsl(0 0% 32%)',pk2:'hsl(0 0% 90%)',ln:'hsl(0 0% 84%)',tx:'hsl(0 0% 18%)',sub:'hsl(0 0% 42%)',sh:'hsl(0 0% 0% / .10)'},d:{bg:'hsl(0 0% 93%)',bg2:'hsl(0 0% 89%)',card:'hsl(0 0% 98%)',pk:'hsl(0 0% 32%)',pk2:'hsl(0 0% 90%)',ln:'hsl(0 0% 84%)',tx:'hsl(0 0% 18%)',sub:'hsl(0 0% 42%)',on:'#fff',sh:'hsl(0 0% 0% / .10)'}}],
@@ -20,15 +25,14 @@ const T=[['ピンク',338,85,55],['ローズ',355,70,52],['コーラル',12,85,5
 const hs=(h,s,l)=>`hsl(${h} ${Math.round(s)}% ${l}%)`;
 function pal(t,dk){return t.x?Object.assign(pal0(t,0),t.x.l,{on:'#fff'}):pal0(t,dk)}
 function pal0(t,dk){const{h,s,p}=t;return dk?{bg:hs(h,s*.22,13),bg2:hs(h,s*.26,18),card:hs(h,s*.2,20),pk:hs(h,s*.45,62),pk2:hs(h,s*.22,29),ln:hs(h,s*.2,34),tx:hs(h,22,92),sub:hs(h,12,70),on:hs(h,30,12),ac:hs(h,s*.5,78),sh:'rgba(0,0,0,.35)'}:{bg:hs(h,s*.8,96),bg2:hs(h,s*.9,92),card:hs(h,s*.45,99),pk:hs(h,s*.8,76),pk2:hs(h,s*.85,91),ln:hs(h,s*.65,85),tx:hs(h,32,26),sub:hs(h,16,38),on:hs(h,40,20),ac:hs(h,s,h>=35&&h<=100?26:h>=140&&h<=190?26:Math.min(p,34)),sh:`hsl(${h} ${s}% 50% / .14)`}}
-const mq=matchMedia('(prefers-color-scheme: dark)');let TH={i:0,mode:'auto'},pend;
+const mq=matchMedia('(prefers-color-scheme: dark)');let TH={i:12,mode:'dark'},pend;
 try{const x=JSON.parse(localStorage.getItem('oshi-admin-theme'));if(x&&T[x.i])TH=x}catch(e){}
 function applyT(){const dk=TH.mode==='dark'||(TH.mode==='auto'&&mq.matches),p=pal(T[TH.i],dk),st=document.documentElement.style;for(const k in p)st.setProperty('--'+k,p[k]);st.colorScheme=dk&&!T[TH.i].x?'dark':'light'}
 function tdraw(){const b=document.getElementById('tbox');
   b.innerHTML='<div class="sws">'+T.map((t,i)=>`<button data-c="${i}" aria-pressed="${i===pend.i}"><i style="background:${t.sw||`hsl(${t.h} ${t.s}% 70%)`}"></i>${t.n}</button>`).join('')+'</div><select id="tm" aria-label="表示モード"><option value="auto">端末に合わせる</option><option value="light">ライト</option><option value="dark">ダーク</option></select><button id="tok">適用</button>';
   const m=b.querySelector('#tm');m.value=pend.mode;m.onchange=()=>pend.mode=m.value;
   b.querySelectorAll('[data-c]').forEach(x=>x.onclick=()=>{pend.i=+x.dataset.c;tdraw()});
-  b.querySelector('#tok').onclick=()=>{TH={...pend};applyT();b.hidden=true;try{localStorage.setItem('oshi-admin-theme',JSON.stringify(TH))}catch(e){}}}
-document.getElementById('topen').onclick=()=>{const b=document.getElementById('tbox');b.hidden=!b.hidden;pend={...TH};tdraw()};
+  b.querySelector('#tok').onclick=()=>{TH={...pend};applyT();try{localStorage.setItem('oshi-admin-theme',JSON.stringify(TH))}catch(e){}}}
 mq.addEventListener('change',applyT);applyT();
 </script>
 <script type="module">
@@ -44,7 +48,7 @@ try{
 }catch(e){m.textContent='読み込めませんでした。通信を確認してください。'}
 function log(b,action,target,before,after,key){const r=key?F.doc(D,'adminLogs',key):F.doc(F.collection(D,'adminLogs'));b.set(r,{actor:me.uid,action,target,before,after,at:F.serverTimestamp()});return r.id}
 async function start(u){
-  me=u;role=null;tab='home';say('');
+  me=u;role=null;tab='home';say('');$('#badge').innerHTML='';
   if(!u){m.innerHTML='<button id="in">Googleでログイン</button>';$('#in').onclick=()=>A.signInWithPopup(auth,(()=>{const p=new A.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});return p})()).catch(e=>say('ログインできませんでした('+e.code+')'));return}
   try{
     const s=await F.getDocFromServer(F.doc(D,'admins',u.uid));role=s.exists()?s.data().role:null;
@@ -52,25 +56,36 @@ async function start(u){
     const b=F.writeBatch(D);log(b,'login',u.uid,'','');await b.commit();draw();
   }catch(e){m.innerHTML=`<p>${e.code==='permission-denied'?'このアカウントでは、管理画面を使えません。':'確認できませんでした。通信を確認してください。'}</p><button id="out">ログアウト</button>`;$('#out').onclick=()=>A.signOut(auth)}
 }
+const IC={users:['#b39cff','M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM3 20c0-7 12-7 12 0zM16 5a3 3 0 010 6M17 15c3 0 4 2 4 5'],warn:['#f7b23b','M12 3L2 20h20zM12 9v5M12 17v.1'],ok:['#5fd3a0','M12 3a9 9 0 100 18 9 9 0 000-18zM8 12l3 3 5-6'],stop:['#f57ba5','M12 3l8 3v5c0 5-4 9-8 10-4-1-8-5-8-10V6zM9 9l6 6M15 9l-6 6'],admin:['#c79bff','M12 3l8 3v5c0 5-4 9-8 10-4-1-8-5-8-10V6zM8 9l2 2 2-4 2 4 2-2-1 6H9z'],logs:['#5fd3a0','M4 12a8 8 0 102-5M4 4v4h4M12 8v5l3 2'],gear:['#f57ba5','M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3']};
+const icon=k=>`<svg class="ic" viewBox="0 0 24 24" stroke="${IC[k][0]}" aria-hidden="true"><path d="${IC[k][1]}"/></svg>`;
+const cat='<svg width="112" height="88" viewBox="0 0 112 88" aria-hidden="true"><path fill="#fff4fb" d="M16 88C8 62 14 44 24 36L22 6l24 18h20L90 6l-2 30c10 8 16 26 8 52z"/><path fill="#f7b3d2" d="M27 15l1 16 12-6zM85 15l-1 16-12-6z"/><g fill="none" stroke="#5a3d6a" stroke-width="3" stroke-linecap="round"><path d="M34 56q6-7 12 0M66 56q6-7 12 0M49 64q3.500 5 7 0q3.500 5 7 0"/></g><g fill="#f7a8cb"><circle cx="31" cy="66" r="6"/><circle cx="81" cy="66" r="6"/></g></svg>';
 async function draw(){
-  const tabs=[['home','ダッシュボード'],['users','ユーザー管理'],['reports','通報管理'],...(role==='super'?[['admins','管理者管理']]:[]),['logs','操作履歴']];
-  m.innerHTML=`<p>${ROLE[role]}</p>${tabs.map(([k,n])=>`<button data-t="${k}" ${k===tab?'aria-current="page"':''}>${n}</button>`).join('')}<button id="out">ログアウト</button><div id="v">読み込み中…</div>`;
-  m.querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{tab=x.dataset.t;say('');draw()});$('#out').onclick=()=>A.signOut(auth);
+  const sup=role==='super',at=tab;
+  const menu=[['users','users','ユーザー管理','ユーザー情報・利用状況の確認'],['reports','warn','通報管理','通報内容の確認・対応'],...(sup?[['admins','admin','管理者管理','管理者の追加・削除']]:[]),['logs','logs','操作履歴','管理者の操作記録を確認'],['settings','gear','システム設定','テーマの設定']];
+  $('#badge').innerHTML=`<details><summary>${ROLE[role]} ▾</summary><button id="out">ログアウト</button></details>`;
+  $('#out').onclick=()=>A.signOut(auth);
+  const stat=(id,go,ic,label)=>`<button class="row" data-t="${go}">${icon(ic)}<span>${label}<b id="${id}">---</b></span></button>`;
+  m.innerHTML=tab==='home'?`<div class="hero"><div><h2>ダッシュボード</h2><p>運営状況の概要を確認できます</p></div>${cat}</div><div class="stats">${stat('s1','users','users','総ユーザー数')}${stat('s2','reports','warn','未対応の通報')}${stat('s3','users','ok','利用中のユーザー')}${stat('s4','users','stop','利用制限中')}</div><h2>管理メニュー</h2>${menu.map(([k,i,n,d])=>`<button class="row" data-t="${k}">${icon(i)}<span>${n}<small>${d}</small></span></button>`).join('')}`:'<button data-t="home">‹ ダッシュボード</button><div id="v">読み込み中…</div>';
+  m.querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{tab=x.dataset.t;say('');draw();scrollTo(0,0)});
   const v=$('#v');
   try{
-    if(tab==='home')v.innerHTML='<p class="c">通報の回数は参考情報です。処分は内容を確認して、人が判断します。</p>';
-    else if(tab==='users')await users(v);
+    if(tab==='home'){
+      const [us,rs,ss]=await Promise.all(['users','reports','sanctions'].map(all));if(tab!==at||!$('#s1'))return;
+      const off=us.filter(u=>state(ss.find(x=>x.id===u.id))!=='利用中').length;
+      [us.length,rs.filter(r=>r.status!=='done').length,us.length-off,off].forEach((n,i)=>$('#s'+(i+1)).textContent=n);
+    }else if(tab==='users')await users(v);
     else if(tab==='reports')await reports(v);
+    else if(tab==='settings'){v.innerHTML='<h2>テーマ設定</h2><div id="tbox" class="c"></div>';pend={...TH};tdraw()}
     else if(tab==='admins'){
       const q=await F.getDocs(F.collection(D,'admins'));
       v.innerHTML='<h2>管理者管理</h2><input id="code" inputmode="numeric" placeholder="追加する人の10桁ユーザーID"><button id="add">一般管理者に追加</button>'+q.docs.map(d=>`<div class="c">${esc(d.data().name||'(名前なし)')}<br>${ROLE[d.data().role]||''}<br><small>${esc(d.id)}</small>${d.data().role==='general'?`<br><button data-del="${esc(d.id)}">削除</button>`:''}</div>`).join('');
       $('#add').onclick=add;v.querySelectorAll('[data-del]').forEach(x=>x.onclick=()=>remove(x,q.docs.find(d=>d.id===x.dataset.del).data().log));
     }else{
-      const c=F.collection(D,'adminLogs'),q=await F.getDocs(role==='super'?F.query(c,F.orderBy('at','desc'),F.limit(100)):F.query(c,F.where('actor','==',me.uid)));
+      const c=F.collection(D,'adminLogs'),q=await F.getDocs(sup?F.query(c,F.orderBy('at','desc'),F.limit(100)):F.query(c,F.where('actor','==',me.uid)));
       const rows=q.docs.map(d=>d.data()).sort((a,b)=>b.at.seconds-a.at.seconds).slice(0,100);
       v.innerHTML='<h2>操作履歴(新しい順・100件まで)</h2>'+rows.map(l=>`<div class="c">${esc(l.at.toDate().toLocaleString('ja-JP'))}<br>${esc(ACT[l.action]||l.action)}<br><small>操作者:${esc(l.actor)}<br>対象:${esc(l.target)}<br>${esc(l.before)} → ${esc(l.after)}</small></div>`).join('');
     }
-  }catch(e){v.textContent='読み込めませんでした('+(e.code||'エラー')+')'}
+  }catch(e){if(v)v.textContent='読み込めませんでした('+(e.code||'エラー')+')';else say('集計を読み込めませんでした')}
 }
 const all=async n=>(await F.getDocs(F.query(F.collection(D,n),F.limit(500)))).docs.map(d=>({id:d.id,...d.data()}));
 const day=t=>t?t.toDate().toLocaleDateString('ja-JP'):'';
