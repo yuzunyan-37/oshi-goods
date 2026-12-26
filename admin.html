@@ -15,12 +15,12 @@ try{
 function log(b,action,target,before,after,key){const r=key?F.doc(D,'adminLogs',key):F.doc(F.collection(D,'adminLogs'));b.set(r,{actor:me.uid,action,target,before,after,at:F.serverTimestamp()});return r.id}
 async function start(u){
   me=u;role=null;tab='home';say('');
-  if(!u){m.innerHTML='<button id="in">Googleでログイン</button>';$('#in').onclick=()=>A.signInWithPopup(auth,new A.GoogleAuthProvider()).catch(e=>say('ログインできませんでした('+e.code+')'));return}
+  if(!u){m.innerHTML='<button id="in">Googleでログイン</button>';$('#in').onclick=()=>A.signInWithPopup(auth,(()=>{const p=new A.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});return p})()).catch(e=>say('ログインできませんでした('+e.code+')'));return}
   try{
     const s=await F.getDocFromServer(F.doc(D,'admins',u.uid));role=s.exists()?s.data().role:null;
     if(!ROLE[role]){m.innerHTML=`<p>このアカウントに管理者の権限はありません。</p><p class="c">あなたのUID:<br><b>${esc(u.uid)}</b></p><button id="out">ログアウト</button>`;$('#out').onclick=()=>A.signOut(auth);return}
     const b=F.writeBatch(D);log(b,'login',u.uid,'','');await b.commit();draw();
-  }catch(e){m.textContent='確認できませんでした('+(e.code||'通信エラー')+')。ルールの公開を確認してください。'}
+  }catch(e){m.innerHTML=`<p>${e.code==='permission-denied'?'このアカウントでは、管理画面を使えません。':'確認できませんでした。通信を確認してください。'}</p><button id="out">ログアウト</button>`;$('#out').onclick=()=>A.signOut(auth)}
 }
 async function draw(){
   const tabs=[['home','ダッシュボード'],...(role==='super'?[['admins','管理者管理']]:[]),['logs','操作履歴']];
