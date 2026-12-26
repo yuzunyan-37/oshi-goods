@@ -5,7 +5,7 @@
 const U='https://www.gstatic.com/firebasejs/12.0.0/';
 const $=s=>document.querySelector(s),m=$('#m'),say=t=>$('#msg').textContent=t;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const ROLE={super:'最高管理者',general:'一般管理者'},ACT={login:'ログイン',admin_add:'管理者を追加',admin_remove:'管理者を削除'};
+const ROLE={super:'最高管理者',general:'一般管理者'},ACT={login:'ログイン',admin_add:'管理者を追加',admin_remove:'管理者を削除',sanction:'処分',report_view:'通報を確認',opinion:'通報に意見',report_close:'通報に対応'};
 let F,D,A,auth,me,role,tab='home';
 try{
   const [a,au,f]=await Promise.all(['app','auth','firestore'].map(n=>import(U+'firebase-'+n+'.js')));
@@ -23,12 +23,14 @@ async function start(u){
   }catch(e){m.innerHTML=`<p>${e.code==='permission-denied'?'このアカウントでは、管理画面を使えません。':'確認できませんでした。通信を確認してください。'}</p><button id="out">ログアウト</button>`;$('#out').onclick=()=>A.signOut(auth)}
 }
 async function draw(){
-  const tabs=[['home','ダッシュボード'],...(role==='super'?[['admins','管理者管理']]:[]),['logs','操作履歴']];
+  const tabs=[['home','ダッシュボード'],['users','ユーザー管理'],['reports','通報管理'],...(role==='super'?[['admins','管理者管理']]:[]),['logs','操作履歴']];
   m.innerHTML=`<p>${ROLE[role]}</p>${tabs.map(([k,n])=>`<button data-t="${k}">${n}</button>`).join('')}<button id="out">ログアウト</button><div id="v">読み込み中…</div>`;
   m.querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{tab=x.dataset.t;say('');draw()});$('#out').onclick=()=>A.signOut(auth);
   const v=$('#v');
   try{
-    if(tab==='home')v.innerHTML='<p class="c">ユーザー管理・通報管理・システム設定は、次の段階で追加します。</p>';
+    if(tab==='home')v.innerHTML='<p class="c">通報の回数は参考情報です。処分は内容を確認して、人が判断します。</p>';
+    else if(tab==='users')await users(v);
+    else if(tab==='reports')await reports(v);
     else if(tab==='admins'){
       const q=await F.getDocs(F.collection(D,'admins'));
       v.innerHTML='<h2>管理者管理</h2><input id="code" inputmode="numeric" placeholder="追加する人の10桁ユーザーID"><button id="add">一般管理者に追加</button>'+q.docs.map(d=>`<div class="c">${esc(d.data().name||'(名前なし)')}<br>${ROLE[d.data().role]||''}<br><small>${esc(d.id)}</small>${d.data().role==='general'?`<br><button data-del="${esc(d.id)}">削除</button>`:''}</div>`).join('');
@@ -39,6 +41,42 @@ async function draw(){
       v.innerHTML='<h2>操作履歴(新しい順・100件まで)</h2>'+rows.map(l=>`<div class="c">${esc(l.at.toDate().toLocaleString('ja-JP'))}<br>${esc(ACT[l.action]||l.action)}<br><small>操作者:${esc(l.actor)}<br>対象:${esc(l.target)}<br>${esc(l.before)} → ${esc(l.after)}</small></div>`).join('');
     }
   }catch(e){v.textContent='読み込めませんでした('+(e.code||'エラー')+')'}
+}
+const all=async n=>(await F.getDocs(F.query(F.collection(D,n),F.limit(500)))).docs.map(d=>({id:d.id,...d.data()}));
+const day=t=>t?t.toDate().toLocaleDateString('ja-JP'):'';
+const state=s=>s&&s.status==='suspended'&&(!s.until||s.until.toDate()>new Date())?(s.until?day(s.until)+'まで停止':'永久停止'):'利用中';
+async function users(v){
+  const [us,rs,ss]=await Promise.all(['users','reports','sanctions'].map(all));
+  const n=(id,days)=>rs.filter(r=>r.target===id&&(!days||Date.now()-r.at.toDate()<days*864e5)).length;
+  v.innerHTML='<h2>ユーザー('+us.length+'人・最大500)</h2>'+us.map((u,i)=>{const s=ss.find(x=>x.id===u.id);return `<div class="c"><b>${esc(u.name)}</b><br>ID:${esc(u.code)}<br>登録:${day(u.at)}<br>状態:${state(s)}${s?.warn?'<br>警告:'+esc(s.warn):''}${s?.reason?'<br>理由:'+esc(s.reason):''}<br>通報 累計${n(u.id)} / 30日${n(u.id,30)} / 90日${n(u.id,90)}${role==='super'?`<br><button data-i="${i}">処分</button>`:''}</div>`}).join('');
+  v.querySelectorAll('[data-i]').forEach(x=>x.onclick=()=>{const u=us[x.dataset.i];punishForm(v,u,ss.find(s=>s.id===u.id))});
+}
+function punishForm(v,u,old){
+  v.innerHTML=`<h2>${esc(u.name)}の処分</h2><p>ID:${esc(u.code)}<br>現在:${state(old)}</p><select id="kind"><option value="warn">警告</option><option value="7">一時停止(7日)</option><option value="90">長期停止(90日)</option><option value="perm">永久停止</option><option value="lift">停止の解除</option></select><input id="why" maxlength="300" placeholder="理由(本人にも表示されます)"><button id="go">実行</button>`;
+  $('#go').onclick=async()=>{
+    const k=$('#kind').value,why=$('#why').value.trim(),label=$('#kind').selectedOptions[0].text;
+    if(!why)return say('理由を入力してください');
+    if(!confirm(u.name+' に「'+label+'」を実行しますか？\n理由:'+why))return;
+    const next={status:old?.status||'active',until:old?.until||null,warn:old?.warn||'',reason:old?.reason||''};
+    if(k==='warn')next.warn=why;else{next.reason=why;next.status=k==='lift'?'active':'suspended';next.until=+k?F.Timestamp.fromMillis(Date.now()+k*864e5):null}
+    try{const b=F.writeBatch(D),id=log(b,'sanction',u.id,state(old),label+':'+why);
+      b.set(F.doc(D,'sanctions',u.id),{...next,at:F.serverTimestamp(),log:id});await b.commit();say('実行しました');draw()}catch(e){say('実行できませんでした('+e.code+')')}
+  };
+}
+async function reports(v){
+  const [rs,us]=await Promise.all(['reports','users'].map(all)),name=id=>esc(us.find(u=>u.id===id)?.name||id);
+  rs.sort((a,b)=>(a.status==='done')-(b.status==='done')||b.at.seconds-a.at.seconds);
+  v.innerHTML='<h2>通報</h2>'+(rs.map((r,i)=>`<div class="c">${r.status==='done'?'対応済み':'未対応'} ${day(r.at)}<br>対象:${name(r.target)}<br><button data-i="${i}">詳細</button></div>`).join('')||'<p>通報はありません。</p>');
+  v.querySelectorAll('[data-i]').forEach(x=>x.onclick=async()=>{
+    const r=rs[x.dataset.i];
+    try{const b=F.writeBatch(D);log(b,'report_view',r.target,'','');await b.commit();
+      const ops=(await F.getDocs(F.collection(D,'reports',r.id,'opinions'))).docs.map(d=>d.data());
+      v.innerHTML=`<div class="c">対象:${name(r.target)}<br>通報者:${name(r.from)}<br>内容:${esc(r.reason)}<br>対応:${esc(r.decision||'未対応')}</div>${ops.map(o=>`<div class="c">意見:${esc(o.text)}</div>`).join('')}<input id="op" maxlength="500" placeholder="自分の意見"><button id="save">意見を記録</button>${role==='super'?'<input id="dec" maxlength="300" placeholder="対応の決定(処分はユーザー管理で実行)"><button id="done">対応済みにする</button>':''}`;
+      const run=async(action,after,write)=>{try{const b=F.writeBatch(D),id=log(b,action,r.target,'',after);write(b,id);await b.commit();say('記録しました');draw()}catch(e){say('記録できませんでした('+e.code+')')}};
+      $('#save').onclick=()=>{const t=$('#op').value.trim();if(t)run('opinion',t,b=>b.set(F.doc(D,'reports',r.id,'opinions',me.uid),{text:t,at:F.serverTimestamp()}))};
+      if($('#done'))$('#done').onclick=()=>{const t=$('#dec').value.trim();if(t)run('report_close',t,(b,id)=>b.update(F.doc(D,'reports',r.id),{status:'done',decision:t,log:id}))};
+    }catch(e){say('開けませんでした('+e.code+')')}
+  });
 }
 async function add(){
   const code=$('#code').value.normalize('NFKC').replace(/\D/g,'');if(code.length!==10)return say('ユーザーIDは10桁です');
