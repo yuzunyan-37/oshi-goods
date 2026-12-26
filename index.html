@@ -837,7 +837,7 @@ function ckTrashF(id){const f=ckBy(id);if(!f)return;const n=spDescAll('c',id).le
   sheet(`<h2 style="margin-top:0">${ic('folder',20)} ${esc(f.name)}</h2><p class="sub">ゴミ箱の中のチェッカーのフォルダです。</p><div class="kv"><small>元の場所</small><div>${esc(ckCrumb(f.parent)||'チェッカー直下')}</div></div><div class="kv"><small>中のフォルダ</small><div>${n}個</div></div><div class="kv"><small>入っていた項目</small><div>${m}件(項目自体は消えていません)</div></div>${pn}<button class="pri" onclick="restoreFolder('c','${id}')">元に戻す(復元)</button><button class="pri danger" style="border:1px solid #d6456b" onclick="ckAskPermF('${id}')">完全に削除する</button>`)}
 function ckAskPermF(id){confirmDlg('このフォルダを完全に削除しますか？<br><small>元に戻せません。入っていた項目自体は消えません。</small>',()=>{permFolder('c',id);closeS();render()},'完了',1)}
 const ckRestoreF=id=>restoreFolder('c',id);
-const APP_VER='v1.25(12/27 問い合わせ)';
+const APP_VER='v1.26(12/27 バックアップ)';
 /* ---- アイコン ---- */
 const IP={
 home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
@@ -887,5 +887,79 @@ function applyBtn(){if(pend===cur)return;const d=document.createElement('div');d
   setTimeout(()=>{cur=pend;applyT(cur);try{localStorage.setItem('oshi-theme2',cur)}catch(e){}render();d.remove()},1000)}
 
 (async()=>{try{db=await openDB();const all=await loadAll();items=all.filter(i=>i.kind!=='chk');checks=all.filter(i=>i.kind==='chk').sort((a,b)=>a.at-b.at)}catch(e){db=null}items.sort((a,b)=>b.at-a.at);loadF();ckLoadF();try{pgn=localStorage.getItem('oshi-pg')==='1'?1:0}catch(e){}friendsLoad();items.filter(i=>i.name==='(名前なし)'&&!i.del).sort((a,b)=>a.at-b.at).forEach(i=>{i.name=nextUntitled();put(i)});render()})();
+/* ---- バックアップ・復元(端末内のファイル)。今のデータは消さない・上書きしない ---- */
+const BK_SET=['oshi-theme2','oshi-mode','oshi-recent'],okId=v=>typeof v==='string'&&/^[\w-]{1,80}$/.test(v),okPic=v=>!v||okImg(v)===v;
+const bkHash=(s,h=2166136261)=>{for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619)>>>0;return h};
+const bkStable=v=>v&&typeof v==='object'?Array.isArray(v)?'['+v.map(bkStable).join()+']':'{'+Object.keys(v).sort().map(k=>k+':'+bkStable(v[k])).join()+'}':JSON.stringify(v);
+const bkLS=k=>{try{return JSON.parse(localStorage.getItem(k)||'[]')}catch(e){throw Error('今のフォルダ情報を読めないため、中止しました')}};
+const bkReq=r=>new Promise((ok,ng)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error)});
+function bkBusy(t){let d=$('#bkov');if(!t){d&&d.remove();return}if(!d){d=document.createElement('div');d.id='bkov';d.style.cssText='position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;background:#000a;color:#fff;padding:24px;text-align:center';document.body.append(d)}d.textContent=t}
+function bkOpen(){
+  let mid='';try{mid=localStorage.getItem('oshi-restore')}catch(e){}
+  sheet(`<h2>バックアップ・復元</h2>${mid?'<p role="alert">前回の復元が途中です。同じファイルを選ぶと続きから追加します。</p>':''}<p class="sub">グッズ・画像・フォルダ・チェッカー・設定を、ファイルに保存します。費用はかかりません。ファイルには画像やメモが入るので、人に渡さないでください。</p><button class="pri" onclick="bkSave()">バックアップを作る</button><label class="f" for="bkf">ファイルから復元(中身の確認にも使えます)</label><input type="file" id="bkf" onchange="bkCheck(this.files[0])">`)}
+async function bkSave(){
+  if(!db)return toast('データを読み込めていません');
+  bkBusy('作成中です。閉じないでください…');
+  try{
+    try{await navigator.storage?.persist?.()}catch(e){}
+    const parts=[],n={g:0,f:0,c:0};let sum=2166136261;
+    const put=o=>{const l=JSON.stringify(o)+'\n';sum=bkHash(l,sum);parts.push(l)};
+    put({app:'COLULU',ver:1,at:new Date().toISOString()});
+    await new Promise((ok,ng)=>{const r=db.transaction('g').objectStore('g').openCursor();r.onerror=()=>ng(r.error);r.onsuccess=()=>{const c=r.result;if(!c)return ok();const d=c.value;if(!d._p){put({t:'g',d});n.g++}c.continue()}});
+    for(const [t,k] of [['f','oshi-folders'],['c','oshi-cfolders']])for(const d of bkLS(k)){put({t,d});n[t]++}
+    for(const k of BK_SET){const v=localStorage.getItem(k);if(v!==null)put({t:'s',k,v})}
+    if(!n.g&&!n.f&&!n.c)throw Error('保存するデータがありません');
+    parts.push(JSON.stringify({t:'end',...n,sum})+'\n');
+    const a=document.createElement('a'),d=new Date(),p=x=>String(x).padStart(2,'0');
+    a.href=URL.createObjectURL(new Blob(parts,{type:'application/octet-stream'}));a.download=`colulu-backup-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.jsonl`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    sheet(`<h2>ファイルを作りました</h2><p>グッズ・チェッカー ${n.g}件、フォルダ ${n.f+n.c}件</p><p class="sub">「ダウンロード」にあるか確認して、一度「ファイルから復元」で選び、確認画面が出るか試してください(確認だけなら「やめる」)。Googleドライブにも入れておくと安心です。</p><button class="pri" onclick="bkOpen()">戻る</button>`)
+  }catch(e){toast(e.message||'作れませんでした')}
+  bkBusy()}
+async function bkRead(file){
+  const rd=file.stream().pipeThrough(new TextDecoderStream()).getReader();let buf='',sum=2166136261,head,end;
+  const out={g:[],f:[],c:[],s:[]},bad=()=>{throw Error('このファイルは使えません(壊れているか、COLULUのバックアップではありません)')};
+  const line=l=>{let o;try{o=JSON.parse(l)}catch(e){bad()}
+    if(!head){if(o.app!=='COLULU'||o.ver!==1)bad();head=o}else if(end)bad();else if(o.t==='end'){end=o;return}
+    else if(o.t==='s'){if(BK_SET.includes(o.k)&&typeof o.v==='string')out.s.push(o)}
+    else{const d=o.d;if(!out[o.t]||!d||!okId(d.id))bad();
+      if(o.t==='g'){if(!okPic(d.img))bad();if(d.folders&&!(Array.isArray(d.folders)&&d.folders.every(okId)))bad()}
+      else if((d.parent&&!okId(d.parent))||(d.ord&&!d.ord.every(okId)))bad();
+      out[o.t].push(d)}
+    sum=bkHash(l+'\n',sum)};
+  for(;;){const {value,done}=await rd.read();if(done)break;const a=(buf+value).split('\n');buf=a.pop();a.forEach(line)}
+  if(buf||!end||end.sum!==sum||end.g!==out.g.length||end.f!==out.f.length||end.c!==out.c.length)bad();
+  return out}
+async function bkPlan(data){
+  const all=await bkReq(db.transaction('g').objectStore('g').getAll()),now=new Map(all.map(r=>[r.id,r]));
+  const fp=(r,noName)=>{const {folders,del,delTop,feat,id,...x}=r;if(noName)delete x.name;return bkStable(x)};
+  const p={add:[],join:[],map:new Map(),copy:0,same:0};
+  for(const d of data.g){
+    const cur=now.get(d.id);if(!cur){p.add.push(d);continue}
+    const nn=cur.name==='(名前なし)'||d.name==='(名前なし)';
+    if(fp(cur,nn)===fp(d,nn)){p.same++;p.join.push([d.id,d.folders||[]])}
+    else if(d.kind==='chk')p.same++;
+    else{const id=d.id.slice(0,60)+'-c'+bkHash(fp(d)).toString(36);p.map.set(d.id,id);if(now.has(id))p.join.push([id,d.folders||[]]);else{p.add.push({...d,id});p.copy++}}}
+  for(const [t,k] of [['f','oshi-folders'],['c','oshi-cfolders']]){const have=new Set(bkLS(k).map(f=>f.id));p[t]=data[t].filter(f=>!have.has(f.id))}
+  return p}
+let bkData=null;
+async function bkCheck(file){
+  if(!file||!db)return;bkBusy('ファイルを確認中です…');
+  try{bkData=await bkRead(file);const p=await bkPlan(bkData);
+    sheet(`<h2>復元の確認</h2><p>追加するグッズ・チェッカー:${p.add.length}件(うち内容が違うためコピーで追加:${p.copy}件)<br>すでにあるもの:${p.same}件<br>追加するフォルダ:${p.f.length+p.c.length}件</p><p class="sub">今のデータは消さず、上書きもしません。同じグッズには、足りないフォルダ所属だけを足します。以前に完全に削除したものは、戻ることがあります。</p><label class="rb"><span>テーマなどの設定も戻す</span><input type="checkbox" id="bks"></label><button class="pri" onclick="bkRun()">復元する</button><button class="pri" onclick="closeS()">やめる</button>`)
+  }catch(e){toast(e.message||'読めませんでした')}
+  bkBusy()}
+async function bkRun(){
+  const setting=$('#bks').checked;bkBusy('復元中です。閉じないでください…');let done=0;
+  try{
+    const p=await bkPlan(bkData);localStorage.setItem('oshi-restore','1');
+    for(const [t,k] of [['f','oshi-folders'],['c','oshi-cfolders']])if(p[t].length)localStorage.setItem(k,JSON.stringify([...bkLS(k),...p[t].map(f=>f.ord?{...f,ord:f.ord.map(i=>p.map.get(i)||i)}:f)]));
+    const tx=fn=>new Promise((ok,ng)=>{const t=db.transaction('g','readwrite',{durability:'strict'});t.oncomplete=ok;t.onabort=()=>ng(t.error||Error('保存できませんでした'));fn(t.objectStore('g'))});
+    for(const d of p.add){await tx(s=>s.add(d));bkBusy('復元中… '+(++done)+' / '+p.add.length)}
+    for(const [id,fs] of p.join)if(fs.length)await tx(s=>{s.get(id).onsuccess=e=>{const r=e.target.result;if(!r)return;const m=[...new Set([...(r.folders||[]),...fs])];if(m.length>(r.folders||[]).length)s.put({...r,folders:m})}});
+    if(setting)for(const x of bkData.s)localStorage.setItem(x.k,x.v);
+    localStorage.removeItem('oshi-restore');bkBusy('復元できました。読み込み直します…');setTimeout(()=>location.reload(),1500)
+  }catch(e){bkBusy();toast('途中で止まりました('+done+'件追加)。空き容量を確認して、同じファイルでやり直してください')}}
+const bkRender=render;
+render=function(){bkRender();if(view==='me')document.querySelector('main').insertAdjacentHTML('beforeend','<button class="pri" onclick="bkOpen()">バックアップ・復元</button>')};
 authInit();
 </script></body></html>
