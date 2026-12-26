@@ -1,0 +1,56 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>COLULU 管理</title>
+<style>:root{color-scheme:light dark}body{font-family:sans-serif;max-width:640px;margin:auto;padding:16px;line-height:1.7;overflow-wrap:anywhere}button,input{font:inherit;padding:10px 14px;margin:4px 4px 4px 0;border-radius:10px;border:1px solid #888}input{width:100%;box-sizing:border-box}.c{border:1px solid #8886;border-radius:12px;padding:10px;margin:8px 0}</style></head><body>
+<h1>COLULU 管理</h1><p id="msg" role="status"></p><main id="m">読み込み中です…</main>
+<script type="module">
+const U='https://www.gstatic.com/firebasejs/12.0.0/';
+const $=s=>document.querySelector(s),m=$('#m'),say=t=>$('#msg').textContent=t;
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const ROLE={super:'最高管理者',general:'一般管理者'},ACT={login:'ログイン',admin_add:'管理者を追加',admin_remove:'管理者を削除'};
+let F,D,A,auth,me,role,tab='home';
+try{
+  const [a,au,f]=await Promise.all(['app','auth','firestore'].map(n=>import(U+'firebase-'+n+'.js')));
+  const app=a.initializeApp({apiKey:"AIzaSyDU2h71smi_CfqBBbUKRCzhJTwpjNHE8H8",authDomain:"colulu-85720.firebaseapp.com",projectId:"colulu-85720",appId:"1:322958190963:web:31605709cfbfcfe193fd06"});
+  A=au;F=f;auth=au.getAuth(app);D=f.getFirestore(app);au.onAuthStateChanged(auth,start);
+}catch(e){m.textContent='読み込めませんでした。通信を確認してください。'}
+function log(b,action,target,before,after,key){const r=key?F.doc(D,'adminLogs',key):F.doc(F.collection(D,'adminLogs'));b.set(r,{actor:me.uid,action,target,before,after,at:F.serverTimestamp()});return r.id}
+async function start(u){
+  me=u;role=null;tab='home';say('');
+  if(!u){m.innerHTML='<button id="in">Googleでログイン</button>';$('#in').onclick=()=>A.signInWithPopup(auth,new A.GoogleAuthProvider()).catch(e=>say('ログインできませんでした('+e.code+')'));return}
+  try{
+    const s=await F.getDocFromServer(F.doc(D,'admins',u.uid));role=s.exists()?s.data().role:null;
+    if(!ROLE[role]){m.innerHTML=`<p>このアカウントに管理者の権限はありません。</p><p class="c">あなたのUID:<br><b>${esc(u.uid)}</b></p><button id="out">ログアウト</button>`;$('#out').onclick=()=>A.signOut(auth);return}
+    const b=F.writeBatch(D);log(b,'login',u.uid,'','');await b.commit();draw();
+  }catch(e){m.textContent='確認できませんでした('+(e.code||'通信エラー')+')。ルールの公開を確認してください。'}
+}
+async function draw(){
+  const tabs=[['home','ダッシュボード'],...(role==='super'?[['admins','管理者管理']]:[]),['logs','操作履歴']];
+  m.innerHTML=`<p>${ROLE[role]}</p>${tabs.map(([k,n])=>`<button data-t="${k}">${n}</button>`).join('')}<button id="out">ログアウト</button><div id="v">読み込み中…</div>`;
+  m.querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{tab=x.dataset.t;say('');draw()});$('#out').onclick=()=>A.signOut(auth);
+  const v=$('#v');
+  try{
+    if(tab==='home')v.innerHTML='<p class="c">ユーザー管理・通報管理・システム設定は、次の段階で追加します。</p>';
+    else if(tab==='admins'){
+      const q=await F.getDocs(F.collection(D,'admins'));
+      v.innerHTML='<h2>管理者管理</h2><input id="code" inputmode="numeric" placeholder="追加する人の10桁ユーザーID"><button id="add">一般管理者に追加</button>'+q.docs.map(d=>`<div class="c">${esc(d.data().name||'(名前なし)')}<br>${ROLE[d.data().role]||''}<br><small>${esc(d.id)}</small>${d.data().role==='general'?`<br><button data-del="${esc(d.id)}">削除</button>`:''}</div>`).join('');
+      $('#add').onclick=add;v.querySelectorAll('[data-del]').forEach(x=>x.onclick=()=>remove(x,q.docs.find(d=>d.id===x.dataset.del).data().log));
+    }else{
+      const c=F.collection(D,'adminLogs'),q=await F.getDocs(role==='super'?F.query(c,F.orderBy('at','desc'),F.limit(100)):F.query(c,F.where('actor','==',me.uid)));
+      const rows=q.docs.map(d=>d.data()).sort((a,b)=>b.at.seconds-a.at.seconds).slice(0,100);
+      v.innerHTML='<h2>操作履歴(新しい順・100件まで)</h2>'+rows.map(l=>`<div class="c">${esc(l.at.toDate().toLocaleString('ja-JP'))}<br>${esc(ACT[l.action]||l.action)}<br><small>操作者:${esc(l.actor)}<br>対象:${esc(l.target)}<br>${esc(l.before)} → ${esc(l.after)}</small></div>`).join('');
+    }
+  }catch(e){v.textContent='読み込めませんでした('+(e.code||'エラー')+')'}
+}
+async function add(){
+  const code=$('#code').value.normalize('NFKC').replace(/\D/g,'');if(code.length!==10)return say('ユーザーIDは10桁です');
+  try{
+    const c=await F.getDoc(F.doc(D,'codes',code));if(!c.exists())return say('そのIDは見つかりません');
+    const {uid,name}=c.data();if(!confirm(name+'さんを一般管理者にしますか？'))return;
+    const b=F.writeBatch(D),id=log(b,'admin_add',uid,'権限なし','general');
+    b.set(F.doc(D,'admins',uid),{role:'general',name,at:F.serverTimestamp(),log:id});await b.commit();say('追加しました');draw();
+  }catch(e){say('追加できませんでした('+e.code+')')}
+}
+async function remove(x,added){
+  if(!confirm('この一般管理者を削除しますか？'))return;
+  try{const b=F.writeBatch(D),uid=x.dataset.del;log(b,'admin_remove',uid,'general','権限なし','rm_'+added);b.delete(F.doc(D,'admins',uid));await b.commit();say('削除しました');draw()}catch(e){say('削除できませんでした('+e.code+')')}
+}
+</script></body></html>
