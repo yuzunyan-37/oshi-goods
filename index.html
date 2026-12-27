@@ -837,7 +837,7 @@ function ckTrashF(id){const f=ckBy(id);if(!f)return;const n=spDescAll('c',id).le
   sheet(`<h2 style="margin-top:0">${ic('folder',20)} ${esc(f.name)}</h2><p class="sub">ゴミ箱の中のチェッカーのフォルダです。</p><div class="kv"><small>元の場所</small><div>${esc(ckCrumb(f.parent)||'チェッカー直下')}</div></div><div class="kv"><small>中のフォルダ</small><div>${n}個</div></div><div class="kv"><small>入っていた項目</small><div>${m}件(項目自体は消えていません)</div></div>${pn}<button class="pri" onclick="restoreFolder('c','${id}')">元に戻す(復元)</button><button class="pri danger" style="border:1px solid #d6456b" onclick="ckAskPermF('${id}')">完全に削除する</button>`)}
 function ckAskPermF(id){confirmDlg('このフォルダを完全に削除しますか？<br><small>元に戻せません。入っていた項目自体は消えません。</small>',()=>{permFolder('c',id);closeS();render()},'完了',1)}
 const ckRestoreF=id=>restoreFolder('c',id);
-const APP_VER='v1.26(12/27 バックアップ)';
+const APP_VER='v1.28(12/27 利用規約)';
 /* ---- アイコン ---- */
 const IP={
 home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
@@ -961,5 +961,7 @@ async function bkRun(){
   }catch(e){bkBusy();toast('途中で止まりました('+done+'件追加)。空き容量を確認して、同じファイルでやり直してください')}}
 const bkRender=render;
 render=function(){bkRender();if(view==='me')document.querySelector('main').insertAdjacentHTML('beforeend','<button class="pri" onclick="bkOpen()">バックアップ・復元</button>')};
+const abRender=render;
+render=function(){abRender();if(view==='set')document.querySelector('main').insertAdjacentHTML('beforeend','<p style="text-align:center;margin-top:20px"><a href="about.html" style="color:inherit">使い方・利用規約・プライバシーポリシー・お問い合わせ</a></p>')};
 authInit();
 </script></body></html>
