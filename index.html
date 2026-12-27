@@ -838,7 +838,7 @@ function ckTrashF(id){const f=ckBy(id);if(!f)return;const n=spDescAll('c',id).le
   sheet(`<h2 style="margin-top:0">${ic('folder',20)} ${esc(f.name)}</h2><p class="sub">ゴミ箱の中のチェッカーのフォルダです。</p><div class="kv"><small>元の場所</small><div>${esc(ckCrumb(f.parent)||'チェッカー直下')}</div></div><div class="kv"><small>中のフォルダ</small><div>${n}個</div></div><div class="kv"><small>入っていた項目</small><div>${m}件(項目自体は消えていません)</div></div>${pn}<button class="pri" onclick="restoreFolder('c','${id}')">元に戻す(復元)</button><button class="pri danger" style="border:1px solid #d6456b" onclick="ckAskPermF('${id}')">完全に削除する</button>`)}
 function ckAskPermF(id){confirmDlg('このフォルダを完全に削除しますか？<br><small>元に戻せません。入っていた項目自体は消えません。</small>',()=>{permFolder('c',id);closeS();render()},'完了',1)}
 const ckRestoreF=id=>restoreFolder('c',id);
-const APP_VER='v1.30(12/27 プランボタン)';
+const APP_VER='v1.31(12/27 課金デモ)';
 /* ---- アイコン ---- */
 const IP={
 home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
@@ -964,18 +964,66 @@ const bkRender=render;
 render=function(){bkRender();if(view==='me')document.querySelector('main').insertAdjacentHTML('beforeend','<button class="pri" onclick="bkOpen()">バックアップ・復元</button>')};
 const abRender=render;
 render=function(){abRender();if(view==='set')document.querySelector('main').insertAdjacentHTML('beforeend','<p style="text-align:center;margin-top:20px"><a href="about.html" style="color:inherit">使い方・利用規約・プライバシーポリシー・お問い合わせ</a></p>')};
-/* ---- 料金プラン(デモ)。支払い・保存・機能の解放は一切しない ---- */
-const PLANS=[['広告非表示プラン','価格未定'],['便利機能パック','月額600円'],['広告非表示＋便利機能パック','月額880円']];
-const demoNote='<p role="alert" class="sub">これはデモ画面です。支払いは発生せず、機能も変わりません。</p>';
-function nextPay(){const d=new Date();if(d.getDate()>=27)d.setMonth(d.getMonth()+1,27);else d.setDate(27);return d.toLocaleDateString('ja-JP')}
-function payOpen(){sheet(`<h2>料金プラン(デモ)</h2>${demoNote}<h2>月額プラン</h2>${PLANS.map((p,i)=>`<button class="rb" onclick="payAsk(${i})"><span>${p[0]}</span><small>${p[1]} ›</small></button>`).join('')}<p class="sub">基本の決済日は毎月27日の予定です。解約しても、支払い済みの期間の終わりまで使える予定です。</p><h2>買い切り</h2><label class="f" for="qrn">QRコード発行(ファイル1件100円)の件数</label><input type="number" id="qrn" min="1" max="999" value="1" oninput="$('#qrt').textContent=payQr()*100"><p>合計:<b id="qrt">100</b>円</p><button class="pri" onclick="payAsk(3)">QRコードを購入</button><button class="rb" onclick="payAsk(4)"><span>着せ替えテーマ</span><small>価格未定 ›</small></button>`)}
-const payQr=()=>Math.min(999,Math.max(1,parseInt($('#qrn').value)||1));
-function payAsk(i){
-  const n=i===3?payQr():0,name=i<3?PLANS[i][0]:i===3?`QRコード発行 ${n}件`:'着せ替えテーマ',price=i<3?PLANS[i][1]:i===3?n*100+'円':'価格未定';
-  sheet(`<h2>内容の確認(デモ)</h2>${demoNote}<p><b>${name}</b><br>${price}${i<3?'<br>次の決済日(予定):'+nextPay():''}</p><button class="pri" onclick="payRun()">購入する(デモ)</button><button class="pri" onclick="payEnd('キャンセルしました')">キャンセル</button>`)}
-function payRun(){sheet('<h2>処理中です…</h2>'+demoNote);setTimeout(()=>payEnd('デモの購入が完了しました'),1200)}
-function payEnd(t){sheet(`<h2>${t}</h2>${demoNote}<button class="pri" onclick="payOpen()">料金プランに戻る</button>`)}
-const payRender=render;
-render=function(){payRender();};
+/* ---- 課金デモ。実際の支払い・機能制限はしない。記録はこの端末のアカウント別 ---- */
+const PL={ad:['広告非表示プラン',280],pack:['便利機能パック',600],set:['セットプラン',880]};
+const TM=[['t1','星空(仮)',150],['t2','さくら(仮)',500],['t3','宝石箱(仮)',1500]];
+const STL={none:'未契約',active:'契約中',cancel:'解約予約中',failed:'決済失敗',grace:'支払い猶予期間中(決済失敗)',ended:'契約終了'};
+const PKF='一括編集、高度な検索・絞り込み、カスタム項目、高度なデータ出力、統計・分析、既読を付けずに閲覧';
+let PS,PC=null;
+const pkey=()=>'colulu-demo-pay:'+(AU.user?AU.user.uid:'guest');
+function payLoad(){PS={st:'none',plan:null,start:0,next:0,end:0,now:0,grace:7,themes:[],qr:[],hist:[],notes:[],done:[]};try{Object.assign(PS,JSON.parse(localStorage.getItem(pkey())||'{}'))}catch(e){}}
+function paySave(){try{localStorage.setItem(pkey(),JSON.stringify(PS))}catch(e){toast('デモの記録を保存できません')}}
+const pNow=()=>PS.now||Date.now(),pDay=t=>t?new Date(t).toLocaleDateString('ja-JP'):'—';
+function p27(t){const d=new Date(t);if(d.getDate()>=27)d.setMonth(d.getMonth()+1,27);else d.setDate(27);return d.getTime()}
+const pOn=()=>['active','cancel','grace'].includes(PS.st);
+const note=t=>PS.notes.unshift(pDay(pNow())+' '+t);
+const rec=(name,amt,method,status,sub)=>PS.hist.unshift({no:'DEMO-'+Math.random().toString(36).slice(2,10).toUpperCase(),name,amt,method,status,sub,at:pNow()});
+const pbtn=(t,f)=>`<button class="pri" onclick="${f}">${t}</button>`;
+const demoNote='<p role="alert" class="sub">デモ画面です。支払いは発生せず、アプリの機能も変わりません。</p>';
+function payOpen(){
+  payLoad();const on=pOn(),has=k=>on&&(PS.plan===k||PS.plan==='set');
+  const hist=sub=>PS.hist.filter(h=>h.sub===sub).map(h=>`<p class="sub">${esc(h.name)} ${h.amt}円 ${esc(h.status)}<br>${pDay(h.at)} / ${esc(h.method)} / ${esc(h.no)}</p>`).join('')||'<p class="sub">ありません。</p>';
+  sheet(`<h2>料金プラン(デモ)</h2>${demoNote}
+  <div class="mycard"><b>${STL[PS.st]}</b><p class="sub">プラン:${PS.plan?PL[PS.plan][0]:'無料'}<br>契約開始:${pDay(PS.start)}<br>次回決済:${PS.st==='active'?pDay(PS.next):'—'}<br>利用できる期限:${pDay(PS.end)}<br>広告非表示:${has('ad')?'有効':'なし'} / 便利機能:${has('pack')?'有効':'なし'}</p>
+  ${PS.st==='active'?pbtn('解約する','payCancel()'):''}${PS.st==='grace'?pbtn('支払い方法を更新して再決済','payRetry()'):''}</div>
+  <h2>月額プラン</h2>${Object.entries(PL).map(([k,p])=>`<button class="rb" onclick="payAsk('plan','${k}')"><span>${p[0]}</span><small>月額${p[1]}円 ›</small></button>`).join('')}<p class="sub">便利機能:${PKF}<br>毎月27日に自動決済。月の途中の日割りは未定です。</p>
+  <h2>着せ替えテーマ(見本)</h2>${TM.map(t=>`<button class="rb" onclick="payAsk('theme','${t[0]}')"><span>${t[1]}</span><small>${PS.themes.includes(t[0])?'購入済み':t[2]+'円'} ›</small></button>`).join('')}
+  <h2>QRコード発行(1件100円)</h2>${live().slice(0,30).map(i=>`<label class="rb"><span>${esc(i.name)}</span>${PS.qr.includes(i.id)?`<button class="sm" onclick="payQrShow('${esc(i.id)}')">再表示(無料)</button>`:`<input type="checkbox" class="qrc" value="${esc(i.id)}" onchange="$('#qrt').textContent=document.querySelectorAll('.qrc:checked').length*100">`}</label>`).join('')||'<p class="sub">グッズを登録すると選べます。</p>'}<p>合計:<b id="qrt">0</b>円</p>${pbtn('QRコードを購入',"payAsk('qr')")}
+  <h2>お知らせ</h2>${PS.notes.slice(0,8).map(n=>`<p class="sub">${esc(n)}</p>`).join('')||'<p class="sub">ありません。</p>'}
+  <h2>月額の履歴</h2>${hist(true)}<h2>買い切りの履歴</h2>${hist(false)}
+  <h2>テスト操作</h2><label class="f" for="pg">猶予期間の日数(仮)</label><input type="number" id="pg" min="0" max="30" value="${Number(PS.grace)}" onchange="payLoad();PS.grace=Math.max(0,+this.value||0);paySave()">
+  ${pbtn('次の決済日へ(成功)','payNext(true)')}${pbtn('次の決済日へ(失敗)','payNext(false)')}${pbtn('猶予期間を終える','payGraceEnd()')}${pbtn('同じ決済通知をもう一度送る','payDup()')}${pbtn('デモの記録を消す','payReset()')}`)}
+function payAsk(kind,k){
+  payLoad();let name,amt,ids=[];
+  if(kind==='plan'){if(pOn())return toast('契約中です。プラン変更のルールは未定です');[name,amt]=PL[k]}
+  else if(kind==='theme'){if(PS.themes.includes(k))return toast('購入済みです。再適用は無料です(デモ)');const t=TM.find(x=>x[0]===k);name='テーマ '+t[1];amt=t[2]}
+  else{ids=[...document.querySelectorAll('.qrc:checked')].map(c=>c.value);if(!ids.length)return toast('グッズを選んでください');name=`QRコード発行 ${ids.length}件`;amt=ids.length*100}
+  PC={id:uid(),kind,k,name,amt,ids};
+  const ms=['クレジットカード',...(kind!=='plan'?['PayPay']:[]),...(amt>=120&&kind!=='plan'?['コンビニ']:[])];
+  sheet(`<h2>内容の確認(デモ)</h2>${demoNote}<p><b>${name}</b><br>${amt}円${kind==='plan'?`(毎月)<br>次回決済日:${pDay(p27(pNow()))}<br>解約はいつでもできます`:'(買い切り)'}</p><label class="f" for="pm">決済方法</label><select id="pm">${ms.map(m=>`<option>${m}</option>`).join('')}</select>${pbtn('支払いを成功させる','payRun(true)')}${pbtn('支払いを失敗させる','payRun(false)')}${pbtn('キャンセル','payOpen()')}`)}
+function payRun(ok){const m=$('#pm').value;sheet('<h2>処理中です…</h2>'+demoNote);setTimeout(()=>payDone(PC,m,ok),900)}
+function payDone(c,method,ok){
+  payLoad();if(!c||PS.done.includes(c.id))return payOpen();
+  const sub=c.kind==='plan';rec(c.name,c.amt,method,ok?'成功':'失敗',sub);
+  if(!ok){note('決済に失敗しました。支払い方法を確認してください')}
+  else{PS.done.push(c.id);note(c.name+' の購入が完了しました');
+    if(sub){Object.assign(PS,{plan:c.k,st:'active',start:pNow(),next:p27(pNow())});PS.end=PS.next;note('月額契約を開始しました。次回決済日 '+pDay(PS.next))}
+    else if(c.kind==='theme')PS.themes.push(c.k);else PS.qr.push(...c.ids)}
+  paySave();payOpen();toast(ok?'成功しました(デモ)':'失敗しました(デモ)')}
+function payDup(){payLoad();if(PC&&PS.done.includes(PC.id))toast('同じ通知は無視しました。二重付与はありません');else toast('先に購入を成功させてください')}
+function payCancel(){confirmDlg('解約しますか？'+pDay(PS.end)+'までは利用できます。',()=>{payLoad();PS.st='cancel';note('解約を受け付けました。'+pDay(PS.end)+'に終了します');paySave();payOpen()},'解約する',1)}
+function payEndSub(msg){PS.st='ended';note(msg+'有料機能を停止しました')}
+function payNext(ok){
+  payLoad();if(!['active','cancel'].includes(PS.st))return toast('契約中ではありません');
+  PS.now=PS.next;const [n,a]=PL[PS.plan];
+  if(PS.st==='cancel')payEndSub('契約が終了し、');
+  else if(ok){rec(n,a,'自動決済','成功',true);PS.next=p27(PS.now);PS.end=PS.next;note('更新しました。次回決済日 '+pDay(PS.next))}
+  else{rec(n,a,'自動決済','失敗',true);if(PS.grace>0){PS.st='grace';PS.end=PS.now+PS.grace*864e5;note('決済に失敗しました。'+pDay(PS.end)+'までに支払い方法を更新してください')}else{PS.st='failed';PS.end=PS.now;note('決済に失敗し、有料機能を停止しました')}}
+  paySave();payOpen()}
+function payRetry(){payLoad();const [n,a]=PL[PS.plan];rec(n,a,'再決済','成功',true);Object.assign(PS,{st:'active',next:p27(pNow())});PS.end=PS.next;note('再決済が完了しました');paySave();payOpen()}
+function payGraceEnd(){payLoad();if(PS.st!=='grace')return toast('猶予期間中ではありません');PS.now=PS.end;payEndSub('猶予期間が終わり、');paySave();payOpen()}
+function payReset(){confirmDlg('デモの購入記録を消しますか？',()=>{try{localStorage.removeItem(pkey())}catch(e){}payOpen()},'消す',1)}
+function payQrShow(id){const i=live().find(x=>x.id===id);let h=bkHash(id),c='';for(let y=0;y<15;y++)for(let x=0;x<15;x++){h=Math.imul(h^(x+y*15),16777619)>>>0;if(h&256)c+=`<rect x="${x}" y="${y}" width="1" height="1"/>`}
+  sheet(`<h2>QRコード見本(デモ)</h2><p>${esc(i?i.name:'')}</p><svg viewBox="-2 -2 19 19" width="200" height="200" style="background:#fff;fill:#000">${c}</svg><p class="sub">見本の模様で、読み取れません。</p>${pbtn('戻る','payOpen()')}`)}
 authInit();
 </script></body></html>
