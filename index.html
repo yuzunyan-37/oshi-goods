@@ -837,7 +837,7 @@ function ckTrashF(id){const f=ckBy(id);if(!f)return;const n=spDescAll('c',id).le
   sheet(`<h2 style="margin-top:0">${ic('folder',20)} ${esc(f.name)}</h2><p class="sub">ゴミ箱の中のチェッカーのフォルダです。</p><div class="kv"><small>元の場所</small><div>${esc(ckCrumb(f.parent)||'チェッカー直下')}</div></div><div class="kv"><small>中のフォルダ</small><div>${n}個</div></div><div class="kv"><small>入っていた項目</small><div>${m}件(項目自体は消えていません)</div></div>${pn}<button class="pri" onclick="restoreFolder('c','${id}')">元に戻す(復元)</button><button class="pri danger" style="border:1px solid #d6456b" onclick="ckAskPermF('${id}')">完全に削除する</button>`)}
 function ckAskPermF(id){confirmDlg('このフォルダを完全に削除しますか？<br><small>元に戻せません。入っていた項目自体は消えません。</small>',()=>{permFolder('c',id);closeS();render()},'完了',1)}
 const ckRestoreF=id=>restoreFolder('c',id);
-const APP_VER='v1.28(12/27 利用規約)';
+const APP_VER='v1.29(12/27 料金画面デモ)';
 /* ---- アイコン ---- */
 const IP={
 home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
@@ -963,5 +963,18 @@ const bkRender=render;
 render=function(){bkRender();if(view==='me')document.querySelector('main').insertAdjacentHTML('beforeend','<button class="pri" onclick="bkOpen()">バックアップ・復元</button>')};
 const abRender=render;
 render=function(){abRender();if(view==='set')document.querySelector('main').insertAdjacentHTML('beforeend','<p style="text-align:center;margin-top:20px"><a href="about.html" style="color:inherit">使い方・利用規約・プライバシーポリシー・お問い合わせ</a></p>')};
+/* ---- 料金プラン(デモ)。支払い・保存・機能の解放は一切しない ---- */
+const PLANS=[['広告非表示プラン','価格未定'],['便利機能パック','月額600円'],['広告非表示＋便利機能パック','月額880円']];
+const demoNote='<p role="alert" class="sub">これはデモ画面です。支払いは発生せず、機能も変わりません。</p>';
+function nextPay(){const d=new Date();if(d.getDate()>=27)d.setMonth(d.getMonth()+1,27);else d.setDate(27);return d.toLocaleDateString('ja-JP')}
+function payOpen(){sheet(`<h2>料金プラン(デモ)</h2>${demoNote}<h2>月額プラン</h2>${PLANS.map((p,i)=>`<button class="rb" onclick="payAsk(${i})"><span>${p[0]}</span><small>${p[1]} ›</small></button>`).join('')}<p class="sub">基本の決済日は毎月27日の予定です。解約しても、支払い済みの期間の終わりまで使える予定です。</p><h2>買い切り</h2><label class="f" for="qrn">QRコード発行(ファイル1件100円)の件数</label><input type="number" id="qrn" min="1" max="999" value="1" oninput="$('#qrt').textContent=payQr()*100"><p>合計:<b id="qrt">100</b>円</p><button class="pri" onclick="payAsk(3)">QRコードを購入</button><button class="rb" onclick="payAsk(4)"><span>着せ替えテーマ</span><small>価格未定 ›</small></button>`)}
+const payQr=()=>Math.min(999,Math.max(1,parseInt($('#qrn').value)||1));
+function payAsk(i){
+  const n=i===3?payQr():0,name=i<3?PLANS[i][0]:i===3?`QRコード発行 ${n}件`:'着せ替えテーマ',price=i<3?PLANS[i][1]:i===3?n*100+'円':'価格未定';
+  sheet(`<h2>内容の確認(デモ)</h2>${demoNote}<p><b>${name}</b><br>${price}${i<3?'<br>次の決済日(予定):'+nextPay():''}</p><button class="pri" onclick="payRun()">購入する(デモ)</button><button class="pri" onclick="payEnd('キャンセルしました')">キャンセル</button>`)}
+function payRun(){sheet('<h2>処理中です…</h2>'+demoNote);setTimeout(()=>payEnd('デモの購入が完了しました'),1200)}
+function payEnd(t){sheet(`<h2>${t}</h2>${demoNote}<button class="pri" onclick="payOpen()">料金プランに戻る</button>`)}
+const payRender=render;
+render=function(){payRender();if(view==='me')document.querySelector('main').insertAdjacentHTML('beforeend','<button class="pri" onclick="payOpen()">料金プラン(デモ)</button>')};
 authInit();
 </script></body></html>
