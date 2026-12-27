@@ -158,6 +158,7 @@ details.demo{margin-top:16px;background:var(--card);border-radius:14px;padding:1
 .selb .fsn{margin:0 0 6px;text-align:center;font-size:12px}
 .selb .row3 .pri:disabled{opacity:.45}
 .brand{margin:2px 0 8px}.brand .bn{font-size:36px;font-weight:800;letter-spacing:.08em;line-height:1.1;color:var(--ac)}.brand .bs{margin-top:3px;font-size:12.5px;font-weight:700;letter-spacing:.16em;color:var(--tx);opacity:.85}.brand .bt{margin:7px 0 0;font-size:12px;color:var(--sub)}
+.brand{position:relative}.planbtn{position:absolute;right:0;top:2px;display:flex;flex-direction:column;align-items:center;gap:2px;width:56px;height:56px;justify-content:center;border-radius:50%;border:2px solid #fff8;background:linear-gradient(145deg,#ffe7a3,#f3b94d);color:#6b4308;font-size:10px;font-weight:700;line-height:1;box-shadow:0 4px 12px #c8891f55}.planbtn:active{transform:scale(.94)}
 </style></head><body>
 <main id="m"></main>
 <nav id="nav"></nav>
@@ -285,7 +286,7 @@ function card(i,c){const s=c&&sel.has(i.id);return `<button class="gc${s?' sl':'
 function list(a,msg){return a.length?`<div class="grid">${a.map(i=>card(i)).join('')}</div>`:`<div class="empty">${msg}</div>`}
 const V={
 home(){const o=own(),n=o.reduce((a,i)=>a+i.qty,0),rec=[...o].sort((a,b)=>b.at-a.at).slice(0,8);
-return `<div class="brand" role="banner" aria-label="COLULU(コルル) MY OSHI COLLECTION(マイオシコレクション)"><div class="bn" title="コルル">COLULU</div><div class="bs" title="マイオシコレクション">MY OSHI COLLECTION</div><p class="bt">好きなものが、ここに集まる。</p></div>
+return `<div class="brand" role="banner" aria-label="COLULU(コルル) MY OSHI COLLECTION(マイオシコレクション)"><div class="bn" title="コルル">COLULU</div><div class="bs" title="マイオシコレクション">MY OSHI COLLECTION</div><p class="bt">好きなものが、ここに集まる。</p><button class="planbtn" onclick="payOpen()" aria-label="料金プラン(デモ)"><svg width="24" height="20" viewBox="0 0 24 20" fill="currentColor" aria-hidden="true"><path d="M2 4l5 4 5-7 5 7 5-4-2 12H4zM4 18h16v2H4z"/></svg><span>プラン</span></button></div>
 <div class="st"><div><small>登録グッズ数</small><b>${o.length}</b><u>件</u></div><div><small>総所持数</small><b>${n}</b><u>個</u></div><div><small>購入予定</small><b>${wish().length}</b><u>件</u></div></div>
 <button class="cam" onclick="check()"><i>${ic('camera',30)}</i><span><b>カメラで所持確認</b>グッズを撮影して、登録済みのコレクションから同じものを探します。</span></button>
 <h2>クイックメニュー</h2><div class="qm"><button onclick="pickSheet('add')"><em>${ic('plus')}</em>グッズを登録</button><button onclick="go('col')"><em>${ic('folder')}</em>コレクション</button><button onclick="go('wish')"><em>${ic('bag')}</em>購入予定</button><button onclick="go('find')"><em>${ic('search')}</em>検索</button></div>
@@ -837,7 +838,7 @@ function ckTrashF(id){const f=ckBy(id);if(!f)return;const n=spDescAll('c',id).le
   sheet(`<h2 style="margin-top:0">${ic('folder',20)} ${esc(f.name)}</h2><p class="sub">ゴミ箱の中のチェッカーのフォルダです。</p><div class="kv"><small>元の場所</small><div>${esc(ckCrumb(f.parent)||'チェッカー直下')}</div></div><div class="kv"><small>中のフォルダ</small><div>${n}個</div></div><div class="kv"><small>入っていた項目</small><div>${m}件(項目自体は消えていません)</div></div>${pn}<button class="pri" onclick="restoreFolder('c','${id}')">元に戻す(復元)</button><button class="pri danger" style="border:1px solid #d6456b" onclick="ckAskPermF('${id}')">完全に削除する</button>`)}
 function ckAskPermF(id){confirmDlg('このフォルダを完全に削除しますか？<br><small>元に戻せません。入っていた項目自体は消えません。</small>',()=>{permFolder('c',id);closeS();render()},'完了',1)}
 const ckRestoreF=id=>restoreFolder('c',id);
-const APP_VER='v1.29(12/27 料金画面デモ)';
+const APP_VER='v1.30(12/27 プランボタン)';
 /* ---- アイコン ---- */
 const IP={
 home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
@@ -975,6 +976,6 @@ function payAsk(i){
 function payRun(){sheet('<h2>処理中です…</h2>'+demoNote);setTimeout(()=>payEnd('デモの購入が完了しました'),1200)}
 function payEnd(t){sheet(`<h2>${t}</h2>${demoNote}<button class="pri" onclick="payOpen()">料金プランに戻る</button>`)}
 const payRender=render;
-render=function(){payRender();if(view==='me')document.querySelector('main').insertAdjacentHTML('beforeend','<button class="pri" onclick="payOpen()">料金プラン(デモ)</button>')};
+render=function(){payRender();};
 authInit();
 </script></body></html>
