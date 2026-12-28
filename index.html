@@ -160,6 +160,7 @@ details.demo{margin-top:16px;background:var(--card);border-radius:14px;padding:1
 .brand{margin:2px 0 8px}.brand .bn{font-size:36px;font-weight:800;letter-spacing:.08em;line-height:1.1;color:var(--ac)}.brand .bs{margin-top:3px;font-size:12.5px;font-weight:700;letter-spacing:.16em;color:var(--tx);opacity:.85}.brand .bt{margin:7px 0 0;font-size:12px;color:var(--sub)}
 .brand{position:relative}.planbtn{position:absolute;right:0;top:2px;display:flex;flex-direction:column;align-items:center;gap:2px;width:56px;height:56px;justify-content:center;border-radius:50%;border:2px solid #fff8;background:linear-gradient(145deg,#ffe7a3,#f3b94d);color:#6b4308;font-size:10px;font-weight:700;line-height:1;box-shadow:0 4px 12px #c8891f55}.planbtn:active{transform:scale(.94)}
 #chov{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;background:var(--bg)}#chov header,#chov footer{display:flex;gap:6px;align-items:center;padding:10px}#chov main{flex:1;overflow:auto;padding:10px;margin:0;width:100%;box-sizing:border-box}#chov footer input[type=text]{flex:1;min-width:0}.chname{background:none;border:0;color:inherit;font:inherit}.chm{display:flex;flex-direction:column;align-items:flex-start;margin:8px 0}.chm.me{align-items:flex-end}.chm>div{max-width:80%;background:var(--card);border-radius:18px;padding:9px 14px;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 2px 8px var(--sh)}.chm small{opacity:.65;font-size:11px}.chm small button{background:none;border:0;color:inherit;text-decoration:underline;font-size:11px}.chm canvas,#chp img{max-width:220px;max-height:220px;border-radius:10px;-webkit-touch-callout:none;user-select:none}#chp{text-align:center}#chz{position:fixed;inset:0;margin:auto;max-width:100%;max-height:100%;z-index:35;box-shadow:0 0 0 100vmax #000d;-webkit-touch-callout:none}.chav{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--sh);margin-right:8px}#chl em{font-style:normal;background:#e5484d;color:#fff;border-radius:99px;padding:0 7px}
+img.chav{width:32px;height:32px;object-fit:cover;vertical-align:middle}#pfv .chav{width:80px;height:80px;font-size:30px}
 </style></head><body>
 <main id="m"></main>
 <nav id="nav"></nav>
@@ -618,7 +619,7 @@ async function frStart(){
     subs.push(F.onSnapshot(F.query(F.collection(D,'pairs'),F.where('users','array-contains',u)),async q=>{
       const l={incoming:[],outgoing:[],friends:[]};
       for(const d of q.docs){const p=d.data(),o=p.users.find(x=>x!==u),x={uid:o,name:p.n[o],since:p.at};
-        if(p.status==='friend'){try{const t=(await F.getDoc(ref('users',o))).data();x.name=t.name;x.code=t.code;x.last=t.last}catch(e){}l.friends.push(x)}
+        if(p.status==='friend'){try{const t=(await F.getDoc(ref('users',o))).data();x.name=t.name;x.code=t.code;x.last=t.last;x.icon=t.icon;x.bio=t.bio}catch(e){}l.friends.push(x)}
         else l[p.from===u?'outgoing':'incoming'].push(x)}
       if(g===frGen){if(FS.l.friends.some(a=>!l.friends.some(b=>b.uid===a.uid)))closeS();FS.l=l;frShow()}},frFail));
     subs.push(F.onSnapshot(F.query(F.collection(D,'blocks'),F.where('by','==',u)),q=>{FS.blocks=q.docs.map(d=>d.data());frShow()},frFail));
@@ -632,7 +633,7 @@ function frView(){
   const head=`<button class="bk" onclick="go('me')">‹ マイページ</button><h1>フレンド</h1>${z?.warn?`<p role="alert">運営からの警告:${esc(z.warn)}</p>`:''}${FS.err?`<p role="alert">${esc(FS.err)}</p>`:''}`;
   if(!FS.me)return head+`<div class="empty">${AU.user?'準備中です…':'フレンド機能は、Googleログインをすると使えます。'}</div><button class="pri" onclick="go('acc')">アカウントを開く</button>`;
   if(stop)return head+`<div class="empty">フレンドと共有の利用が停止されています(${z.until?z.until.toDate().toLocaleDateString('ja-JP')+'まで':'期限なし'})。<br>理由:${esc(z.reason)}<br>端末のグッズは、そのまま使えます。</div>`;
-  const row=(x,acts)=>`<div class="fr2"><div class="av">${esc(Array.from(x.name||'?')[0])}</div><div class="fm"><b>${esc(x.name)}</b><small>${x.code?fp(x.code):''}${x.last?' 最終ログイン '+x.last.toDate().toLocaleDateString('ja-JP'):''}</small></div>${acts}</div>`;
+  const row=(x,acts)=>`<div class="fr2">${av(x)}<div class="fm"><b>${esc(x.name)}</b><small>${x.code?fp(x.code):''}${x.last?' 最終ログイン '+x.last.toDate().toLocaleDateString('ja-JP'):''}</small></div>${acts}</div>`;
   const btn=(label,act,k,i,c='')=>`<button class="sm ${c}" onclick="frAct('${act}','${k}',${i})">${label}</button>`;
   const sec=(t,a,f)=>`<h2>${t}(${a.length})</h2>${a.map(f).join('')||'<p class="sub">ありません。</p>'}`;
   const r=FS.res;
@@ -839,7 +840,7 @@ function ckTrashF(id){const f=ckBy(id);if(!f)return;const n=spDescAll('c',id).le
   sheet(`<h2 style="margin-top:0">${ic('folder',20)} ${esc(f.name)}</h2><p class="sub">ゴミ箱の中のチェッカーのフォルダです。</p><div class="kv"><small>元の場所</small><div>${esc(ckCrumb(f.parent)||'チェッカー直下')}</div></div><div class="kv"><small>中のフォルダ</small><div>${n}個</div></div><div class="kv"><small>入っていた項目</small><div>${m}件(項目自体は消えていません)</div></div>${pn}<button class="pri" onclick="restoreFolder('c','${id}')">元に戻す(復元)</button><button class="pri danger" style="border:1px solid #d6456b" onclick="ckAskPermF('${id}')">完全に削除する</button>`)}
 function ckAskPermF(id){confirmDlg('このフォルダを完全に削除しますか？<br><small>元に戻せません。入っていた項目自体は消えません。</small>',()=>{permFolder('c',id);closeS();render()},'完了',1)}
 const ckRestoreF=id=>restoreFolder('c',id);
-const APP_VER='v1.33(12/28 画像の揺れを修正)';
+const APP_VER='v1.34(12/28 プロフィール・グループ)';
 /* ---- アイコン ---- */
 const IP={
 home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
@@ -1045,9 +1046,9 @@ function chList(){
   if(!FS.me){toast('チャットにはGoogleログインが必要です');return go('acc')}
   TK.off&&TK.off();TK.off=null;TK.peer=null;
   const ids=[...new Set([...TK.list.map(chOther),...FS.l.friends.map(f=>f.uid)])];
-  chBox(`<header><button class="sm" onclick="chClose()">‹ 戻る</button><b>チャット</b></header><main id="chl">${ids.map(u=>{const c=TK.list.find(x=>chOther(x)===u),f=friendOf(u),n=c?.unread?.[myId()]||0;return `<button class="rb" onclick="chOpen('${esc(u)}')"><span><span class="chav">${esc(Array.from(f?.name||'?')[0])}</span><b>${esc(f?.name||'フレンドではない相手')}</b><br><small>${esc(c?.last||'まだメッセージはありません')}</small></span><small>${c?chTime(c.at):''}${n?` <em>${n}</em>`:''}</small></button>`}).join('')||'<p class="sub">フレンドができると、ここで話せます。</p>'}<label class="rb"><span>新着の通知を表示する</span><input type="checkbox" ${chLS('colulu-chat-notify')==='off'?'':'checked'} onchange="chLS('colulu-chat-notify',this.checked?'on':'off')"></label></main>`)}
+  chBox(`<header><button class="sm" onclick="chClose()">‹ 戻る</button><b>チャット</b></header><main id="chl">${ids.map(u=>{const c=TK.list.find(x=>chOther(x)===u),f=friendOf(u),n=c?.unread?.[myId()]||0;return `<button class="rb" onclick="chOpen('${esc(u)}')"><span>${av(f)}<b>${esc(f?.name||'フレンドではない相手')}</b><br><small>${esc(c?.last||'まだメッセージはありません')}</small></span><small>${c?chTime(c.at):''}${n?` <em>${n}</em>`:''}</small></button>`}).join('')||'<p class="sub">フレンドができると、ここで話せます。</p>'}<label class="rb"><span>新着の通知を表示する</span><input type="checkbox" ${chLS('colulu-chat-notify')==='off'?'':'checked'} onchange="chLS('colulu-chat-notify',this.checked?'on':'off')"></label></main>`)}
 function chOpen(u){TK.off&&TK.off();Object.assign(TK,{peer:u,n:30,msgs:[],pic:'',fail:[],marked:'',sig:'',cv:{}});const f=friendOf(u);
-  chBox(`<header><button class="sm" onclick="chList()">‹</button><button class="chname" onclick="toast('ID '+'${f?.code?fp(f.code):'—'}')"><b>${esc(f?.name||'相手')}</b></button></header><main id="chm"></main><div id="chp"></div>${f?`<footer><label class="sm">画像<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="chPick(this)"></label><button class="sm" onclick="chLink()">URL</button><input type="text" id="cht" maxlength="1000" placeholder="メッセージ"><button class="sm" onclick="chSend()">送信</button></footer>`:'<p class="sub" style="padding:12px">フレンドではないため、送信できません。</p>'}`);chSub()}
+  chBox(`<header><button class="sm" onclick="chList()">‹</button><button class="chname" onclick="pfView('${esc(u)}')"><b>${esc(f?.name||'相手')}</b></button></header><main id="chm"></main><div id="chp"></div>${f?`<footer><label class="sm">画像<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="chPick(this)"></label><button class="sm" onclick="chLink()">URL</button><input type="text" id="cht" maxlength="1000" placeholder="メッセージ"><button class="sm" onclick="chSend()">送信</button></footer>`:'<p class="sub" style="padding:12px">フレンドではないため、送信できません。</p>'}`);chSub()}
 function chSub(){TK.off&&TK.off();const id=pid(TK.peer);
   TK.off=F.onSnapshot(F.query(F.collection(D,'chats',id,'messages'),F.orderBy('at','desc'),F.limit(TK.n)),{includeMetadataChanges:true},q=>{TK.msgs=q.docs.filter(d=>/^\w+$/.test(d.id)).map(d=>({id:d.id,wait:d.metadata.hasPendingWrites,...d.data()})).reverse();chDraw();chRead()},frFail)}
 function chDraw(){const m=$('#chm');if(!m)return;const c=TK.list.find(x=>chOther(x)===TK.peer),r=c?.read?.[TK.peer],end=m.scrollHeight-m.scrollTop-m.clientHeight<80||!m.childElementCount;
@@ -1077,7 +1078,7 @@ async function chPick(el){const f=el.files[0];el.value='';if(!f)return;
     if(u.length>=270000)throw {msg:'画像が大きすぎます'};TK.pic=u;
     $('#chp').innerHTML=`<img src="${u}" alt="送る画像"><button class="sm" onclick="$('#chp').innerHTML='';chPost('img','',TK.pic)">送る</button><button class="sm" onclick="$('#chp').innerHTML=''">やめる</button>`}catch(e){toast(e.msg||'この画像は使えません')}}
 async function chData(mid){const k=pid(TK.peer)+mid;if(!TK.img[k]){const d=await F.getDoc(F.doc(D,'chats',pid(TK.peer),'images',mid));TK.img[k]=okImg(d.data()?.data||'')}return TK.img[k]}
-async function chImg(c){try{const src=await chData(c.dataset.m),i=new Image();i.onload=()=>{const box=$('#chm'),end=box&&box.scrollHeight-box.scrollTop-box.clientHeight<150;c.width=i.width;c.height=i.height;c.getContext('2d').drawImage(i,0,0);if(end)box.scrollTop=box.scrollHeight;const code=c.dataset.me?FS.me.code:friendOf(TK.peer)?.code;if(code)chMark(c,fp(code));c.onclick=()=>{const z=document.createElement('canvas');z.id='chz';z.width=c.width;z.height=c.height;z.getContext('2d').drawImage(c,0,0);z.onclick=()=>z.remove();z.oncontextmenu=e=>e.preventDefault();document.body.append(z)};c.oncontextmenu=e=>e.preventDefault()};i.src=src}catch(e){}}
+async function chImg(c){chWait(c);try{const src=await chData(c.dataset.m),i=new Image();i.onload=()=>{const box=$('#chm'),end=box&&box.scrollHeight-box.scrollTop-box.clientHeight<150;c.width=i.width;c.height=i.height;c.getContext('2d').drawImage(i,0,0);if(end)box.scrollTop=box.scrollHeight;const code=c.dataset.me?FS.me.code:friendOf(TK.peer)?.code;if(code)chMark(c,fp(code));c.onclick=()=>{const z=document.createElement('canvas');z.id='chz';z.width=c.width;z.height=c.height;z.getContext('2d').drawImage(c,0,0);z.onclick=()=>z.remove();z.oncontextmenu=e=>e.preventDefault();document.body.append(z)};c.oncontextmenu=e=>e.preventDefault()};i.src=src}catch(e){chWait(c,'読み込めませんでした')}}
 function chDel(mid){confirmDlg('このメッセージを削除しますか？',async()=>{try{const id=pid(TK.peer),x=TK.msgs.find(y=>y.id===mid),b=F.writeBatch(D);b.update(F.doc(D,'chats',id,'messages',mid),{deleted:true,text:''});if(x.type==='img')b.delete(F.doc(D,'chats',id,'images',mid));if(TK.msgs.at(-1).id===mid)b.update(F.doc(D,'chats',id),{last:'削除されました',lastFrom:myId()});await b.commit();delete TK.img[id+mid]}catch(e){toast('削除できませんでした')}},'削除する',1)}
 function chLink(){sheet(`<h2>送るグッズ</h2><p class="sub">URLを送っても、相手は見られません。見せるには、フレンド画面の「共有」で許可してください。</p>${live().filter(i=>!i.copied).slice(0,50).map(i=>`<button class="rb" onclick="closeS();chPost('link','colulu://item/${myId()}/${esc(i.id)}')"><span>${esc(i.name)}</span></button>`).join('')}`)}
 async function chView(url){const m=/^colulu:\/\/item\/(\w+)\/([\w-]+)$/.exec(url);if(!m)return toast('このリンクは開けません');
@@ -1089,6 +1090,53 @@ function chReport(mid){const x=TK.msgs.find(y=>y.id===mid);sheet(`<h2>メッセ�
       b.set(ref('reports',no),{no,from:myId(),code:FS.me.code,name:FS.me.name,target:TK.peer,category:'迷惑行為',body:why,at:F.serverTimestamp(),status:'open',assignee:'',hasImg:!!img,chat:pid(TK.peer),msg:mid,quote:x.text});
       if(img)b.set(F.doc(D,'reports',no,'files','img'),{data:img});await b.commit();closeS();toast('通報しました')}catch(e){toast('送れませんでした');$('#chrs').disabled=false}}}
 const chRender=render;
-render=function(){chRender();if(view==='me')document.querySelector('main').insertAdjacentHTML('beforeend',`<button class="pri" onclick="chList()">チャット${AU.user&&chUnread()?'('+chUnread()+')':''}</button>`)};
+render=function(){chRender();};
+/* ---- プロフィール・通知設定・グループ ---- */
+const av=(x,n)=>okImg(x?.icon||'')?`<img class="chav" src="${x.icon}" alt="">`:`<span class="chav">${esc(Array.from(x?.name||n||'?')[0])}</span>`;
+let PF='';
+async function pfOpen(){if(!FS.me){toast('Googleログインが必要です');return go('acc')}
+  try{const d=(await F.getDoc(ref('users',myId()))).data();PF=okImg(d.icon||'');
+  sheet(`<h2>プロフィール</h2><p class="sub">フレンドと運営が見られます。</p><div id="pfv">${av({icon:PF,name:d.name})}</div><input type="file" accept="image/jpeg,image/png,image/webp" aria-label="アイコン画像" onchange="pfPick(this.files[0])"><label class="f" for="pfn">名前</label><input type="text" id="pfn" maxlength="20" value="${esc(d.name)}"><label class="f" for="pfb">プロフィール文</label><textarea id="pfb" rows="4" maxlength="200">${esc(d.bio||'')}</textarea><button class="pri" onclick="pfSave()">保存</button>`)}catch(e){toast('読み込めませんでした')}}
+async function pfPick(f){if(!f)return;try{const m=await createImageBitmap(f),c=document.createElement('canvas'),s=Math.min(m.width,m.height);c.width=c.height=128;c.getContext('2d').drawImage(m,(m.width-s)/2,(m.height-s)/2,s,s,0,0,128,128);PF=c.toDataURL('image/jpeg',.8);$('#pfv').innerHTML=av({icon:PF})}catch(e){toast('この画像は使えません')}}
+async function pfSave(){const n=$('#pfn').value.trim()||'ユーザー',bio=$('#pfb').value.trim();
+  try{const b=F.writeBatch(D);b.update(ref('users',myId()),{name:n,bio,icon:PF});b.update(ref('codes',FS.me.code),{name:n});await b.commit();FS.me.name=n;closeS();toast('保存しました')}catch(e){toast('保存できませんでした')}}
+function pfView(u){const f=friendOf(u);if(f)sheet(`${av(f)}<h2>${esc(f.name)}</h2><p>ID:${f.code?fp(f.code):'—'}</p><p style="white-space:pre-wrap">${esc(f.bio||'プロフィール文はありません。')}</p>`)}
+const GP={list:[],g:null,off:null,msgs:[],n:30,cv:{},sig:'',seen:{},ready:false,pic:''};
+const gStartBase=frStart;
+frStart=async function(){Object.assign(GP,{list:[],seen:{},ready:false});await gStartBase();if(!FS.me||!AU.user)return;
+  subs.push(F.onSnapshot(F.query(F.collection(D,'groups'),F.where('members','array-contains',myId())),q=>{GP.list=q.docs.filter(d=>/^\w+$/.test(d.id)).map(d=>({id:d.id,...d.data()}));
+    for(const g of GP.list){const s=g.at?.seconds;if(s&&GP.ready&&GP.seen[g.id]!==s&&g.lastFrom!==myId()&&GP.g!==g.id&&chLS('colulu-chat-notify')!=='off')toast(g.name+':'+g.last);if(s)GP.seen[g.id]=s}
+    GP.ready=true;if($('#chl'))chList()},frFail))};
+const gCloseBase=chClose;chClose=function(){gStop();gCloseBase()};
+function gStop(){GP.off&&GP.off();GP.off=null;GP.g=null}
+const gListBase=chList;
+chList=function(){gStop();gListBase();$('#chl')?.insertAdjacentHTML('afterbegin',`<h2>グループ</h2>${GP.list.map(g=>`<button class="rb" onclick="gOpen('${g.id}')"><span><b>${esc(g.name)}</b><br><small>${esc(g.last||'')}</small></span><small>${g.members.length}人 ›</small></button>`).join('')}<button class="pri" onclick="gNew()">グループを作る</button><h2>個別チャット</h2>`)};
+function gNew(){sheet(`<h2>グループを作る</h2><input type="text" id="gn" maxlength="30" placeholder="グループ名"><button class="pri" onclick="gCreate()">作成</button>`)}
+async function gCreate(){const name=$('#gn').value.trim();if(!name)return;const id=uid();
+  try{await F.setDoc(ref('groups',id),{name,owner:myId(),members:[myId()],info:{[myId()]:{n:FS.me.name,c:FS.me.code}},last:'',lastFrom:myId(),at:F.serverTimestamp()});closeS();toast('作成しました。「メンバー」から追加してください')}catch(e){toast('作れませんでした')}}
+function gOpen(id){chClose();Object.assign(GP,{g:id,n:30,msgs:[],cv:{},sig:''});const g=GP.list.find(x=>x.id===id);if(!g)return chList();
+  chBox(`<header><button class="sm" onclick="chList()">‹</button><b>${esc(g.name)}</b><button class="sm" onclick="gMembers()">メンバー</button></header><main id="gm"></main><footer><label class="sm">画像<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="gPick(this)"></label><input type="text" id="gt" maxlength="1000" placeholder="メッセージ"><button class="sm" onclick="gSend()">送信</button></footer>`);gSub()}
+function gSub(){GP.off&&GP.off();GP.off=F.onSnapshot(F.query(F.collection(D,'groups',GP.g,'messages'),F.orderBy('at','desc'),F.limit(GP.n)),{includeMetadataChanges:true},q=>{GP.msgs=q.docs.filter(d=>/^\w+$/.test(d.id)).map(d=>({id:d.id,wait:d.metadata.hasPendingWrites,...d.data()})).reverse();gDraw()},frFail)}
+function gDraw(){const m=$('#gm'),g=GP.list.find(x=>x.id===GP.g);if(!m||!g)return;const sig=JSON.stringify([GP.msgs.map(x=>[x.id,x.deleted,x.wait]),GP.n]);if(GP.sig===sig)return;GP.sig=sig;
+  m.innerHTML=(GP.msgs.length>=GP.n?'<button class="sm" onclick="GP.n+=30;gSub()">前のメッセージ</button>':'')+GP.msgs.filter(x=>!FS.blocks.some(b=>b.to===x.from)).map(x=>{const me=x.from===myId();return `<div class="chm ${me?'me':''}">${me?'':`<small>${av(friendOf(x.from),g.info[x.from]?.n)}${esc(g.info[x.from]?.n||'')}</small>`}<div>${x.deleted?'<i>削除されました</i>':x.type==='img'?`<canvas data-m="${x.id}" data-f="${esc(x.from)}" width="200" height="120"></canvas>`:esc(x.text)}</div><small>${x.wait?'送信中':chTime(x.at)}${me&&!x.deleted?` <button onclick="gDel('${x.id}')">削除</button>`:''}</small></div>`}).join('');
+  m.querySelectorAll('canvas').forEach(c=>{const old=GP.cv[c.dataset.m];if(old)return c.replaceWith(old);GP.cv[c.dataset.m]=c;gImg(c,g)});m.scrollTop=m.scrollHeight}
+const chWait=(c,t='画像を読み込み中…')=>{const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);x.fillStyle='#8884';x.fillRect(0,0,c.width,c.height);x.fillStyle='#888';x.font='13px sans-serif';x.textAlign='center';x.fillText(t,c.width/2,c.height/2);x.textAlign='left'};
+async function gImg(c,g){chWait(c);try{const d=(await F.getDoc(F.doc(D,'groups',g.id,'images',c.dataset.m))).data(),i=new Image();i.onload=()=>{c.width=i.width;c.height=i.height;c.getContext('2d').drawImage(i,0,0);chMark(c,fp(g.info[c.dataset.f]?.c||''));const b=$('#gm');if(b)b.scrollTop=b.scrollHeight};i.src=okImg(d.data)}catch(e){chWait(c,'読み込めませんでした')}}
+async function gPost(type,text,img){const id=GP.g,mid=uid(),b=F.writeBatch(D),now=F.serverTimestamp();
+  b.set(F.doc(D,'groups',id,'messages',mid),{from:myId(),at:now,type,text,deleted:false});if(img)b.set(F.doc(D,'groups',id,'images',mid),{data:img});
+  b.update(ref('groups',id),{last:type==='img'?'画像':text.slice(0,60),lastFrom:myId(),at:now});
+  try{await b.commit()}catch(e){toast('送れませんでした');if(type==='text'&&$('#gt'))$('#gt').value=text}}
+function gSend(){const t=$('#gt'),v=t.value.trim();if(v){t.value='';gPost('text',v)}}
+async function gPick(el){const f=el.files[0];el.value='';if(!f)return;try{const m=await createImageBitmap(await (await fetch(await inqImg(f))).blob()),c=document.createElement('canvas'),k=Math.min(1,560/Math.max(m.width,m.height));c.width=m.width*k;c.height=m.height*k;c.getContext('2d').drawImage(m,0,0,c.width,c.height);chMark(c,fp(FS.me.code));GP.pic=c.toDataURL('image/jpeg',.55);
+  if(GP.pic.length>=270000)throw 0;sheet(`<img class="pv" src="${GP.pic}" alt="送る画像"><button class="pri" onclick="closeS();gPost('img','',GP.pic)">送る</button><button class="pri" onclick="closeS()">やめる</button>`)}catch(e){toast('この画像は使えません')}}
+function gDel(mid){confirmDlg('このメッセージを削除しますか？',async()=>{try{const b=F.writeBatch(D),x=GP.msgs.find(y=>y.id===mid);b.update(F.doc(D,'groups',GP.g,'messages',mid),{deleted:true,text:''});if(x.type==='img')b.delete(F.doc(D,'groups',GP.g,'images',mid));if(GP.msgs.at(-1).id===mid)b.update(ref('groups',GP.g),{last:'削除されました',lastFrom:myId()});await b.commit()}catch(e){toast('削除できませんでした')}},'削除する',1)}
+function gMembers(){const g=GP.list.find(x=>x.id===GP.g),own=g.owner===myId();
+  sheet(`<h2>メンバー(${g.members.length}/10)</h2>${g.members.map(u=>`<p>${esc(g.info[u]?.n||'')}${u===g.owner?'(管理者)':''}</p>`).join('')}${own?'<h2>フレンドを追加</h2>'+FS.l.friends.filter(f=>!g.members.includes(f.uid)).map(f=>`<button class="rb" onclick="gAdd('${f.uid}')"><span>${av(f)}${esc(f.name)}</span></button>`).join(''):`<button class="pri" onclick="gLeave()">グループを抜ける</button>`}`)}
+async function gAdd(u){const g=GP.list.find(x=>x.id===GP.g),f=friendOf(u);try{await F.updateDoc(ref('groups',g.id),{members:[...g.members,u],['info.'+u]:{n:f.name,c:f.code}});closeS();toast('追加しました')}catch(e){toast('追加できませんでした')}}
+function gLeave(){const g=GP.list.find(x=>x.id===GP.g);confirmDlg('このグループを抜けますか？',async()=>{try{await F.updateDoc(ref('groups',g.id),{members:g.members.filter(u=>u!==myId())});closeS();chList()}catch(e){toast('抜けられませんでした')}},'抜ける',1)}
+const pfRender=render;
+render=function(){pfRender();const m=document.querySelector('main');
+  if(view==='me'){const f=m.querySelector('button[onclick="go(\'friends\')"]');if(f){f.insertAdjacentHTML('beforebegin',`<button class="rb" onclick="pfOpen()"><span>${ic('users',20)} プロフィール</span><small>›</small></button>`);f.insertAdjacentHTML('afterend',`<button class="rb" onclick="chList()"><span>💬 チャット</span><small>${AU.user&&chUnread()?'未読'+chUnread()+' ':''}›</small></button>`)}}
+  if(view==='set')m.insertAdjacentHTML('beforeend',`<h2>通知設定</h2><label class="rb"><span>アプリを開いている時の通知</span><input type="checkbox" ${chLS('colulu-chat-notify')==='off'?'':'checked'} onchange="chLS('colulu-chat-notify',this.checked?'on':'off')"></label><label class="rb"><span>アプリを閉じている時の通知(デモ)</span><input type="checkbox" ${chLS('colulu-push')==='on'?'checked':''} onchange="chLS('colulu-push',this.checked?'on':'off')"></label><p class="sub">閉じている時の通知は、まだ届きません。設定だけを保存します。</p>`)};
 authInit();
 </script></body></html>
