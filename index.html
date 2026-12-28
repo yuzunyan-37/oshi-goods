@@ -840,7 +840,7 @@ function ckTrashF(id){const f=ckBy(id);if(!f)return;const n=spDescAll('c',id).le
   sheet(`<h2 style="margin-top:0">${ic('folder',20)} ${esc(f.name)}</h2><p class="sub">ゴミ箱の中のチェッカーのフォルダです。</p><div class="kv"><small>元の場所</small><div>${esc(ckCrumb(f.parent)||'チェッカー直下')}</div></div><div class="kv"><small>中のフォルダ</small><div>${n}個</div></div><div class="kv"><small>入っていた項目</small><div>${m}件(項目自体は消えていません)</div></div>${pn}<button class="pri" onclick="restoreFolder('c','${id}')">元に戻す(復元)</button><button class="pri danger" style="border:1px solid #d6456b" onclick="ckAskPermF('${id}')">完全に削除する</button>`)}
 function ckAskPermF(id){confirmDlg('このフォルダを完全に削除しますか？<br><small>元に戻せません。入っていた項目自体は消えません。</small>',()=>{permFolder('c',id);closeS();render()},'完了',1)}
 const ckRestoreF=id=>restoreFolder('c',id);
-const APP_VER='v1.34(12/28 プロフィール・グループ)';
+const APP_VER='v1.35(12/28 チャットのアイコン)';
 /* ---- アイコン ---- */
 const IP={
 home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
@@ -863,7 +863,8 @@ wand:'<path d="M12 3l1.8 4.7L18.5 9.5 13.8 11.3 12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"
 edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>',
 image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5-5 4 4 3-3 4 4"/>',
 x:'<path d="M6 6l12 12M18 6L6 18"/>',
-check:'<path d="M5 12l5 5 9-10"/>'};
+check:'<path d="M5 12l5 5 9-10"/>',
+chat:'<path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4z"/><path d="M8 9h8M8 13h5"/>'};
 const ic=(n,z=22)=>`<svg class="ic" width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IP[n]}</svg>`;
 
 /* ---- テーマ ---- */
@@ -1136,7 +1137,7 @@ async function gAdd(u){const g=GP.list.find(x=>x.id===GP.g),f=friendOf(u);try{aw
 function gLeave(){const g=GP.list.find(x=>x.id===GP.g);confirmDlg('このグループを抜けますか？',async()=>{try{await F.updateDoc(ref('groups',g.id),{members:g.members.filter(u=>u!==myId())});closeS();chList()}catch(e){toast('抜けられませんでした')}},'抜ける',1)}
 const pfRender=render;
 render=function(){pfRender();const m=document.querySelector('main');
-  if(view==='me'){const f=m.querySelector('button[onclick="go(\'friends\')"]');if(f){f.insertAdjacentHTML('beforebegin',`<button class="rb" onclick="pfOpen()"><span>${ic('users',20)} プロフィール</span><small>›</small></button>`);f.insertAdjacentHTML('afterend',`<button class="rb" onclick="chList()"><span>💬 チャット</span><small>${AU.user&&chUnread()?'未読'+chUnread()+' ':''}›</small></button>`)}}
+  if(view==='me'){const f=m.querySelector('button[onclick="go(\'friends\')"]');if(f){f.insertAdjacentHTML('beforebegin',`<button class="rb" onclick="pfOpen()"><span>${ic('users',20)} プロフィール</span><small>›</small></button>`);f.insertAdjacentHTML('afterend',`<button class="rb" onclick="chList()"><span>${ic('chat',20)} チャット</span><small>${AU.user&&chUnread()?'未読'+chUnread()+' ':''}›</small></button>`)}}
   if(view==='set')m.insertAdjacentHTML('beforeend',`<h2>通知設定</h2><label class="rb"><span>アプリを開いている時の通知</span><input type="checkbox" ${chLS('colulu-chat-notify')==='off'?'':'checked'} onchange="chLS('colulu-chat-notify',this.checked?'on':'off')"></label><label class="rb"><span>アプリを閉じている時の通知(デモ)</span><input type="checkbox" ${chLS('colulu-push')==='on'?'checked':''} onchange="chLS('colulu-push',this.checked?'on':'off')"></label><p class="sub">閉じている時の通知は、まだ届きません。設定だけを保存します。</p>`)};
 authInit();
 </script></body></html>
