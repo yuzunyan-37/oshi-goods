@@ -839,7 +839,7 @@ function ckTrashF(id){const f=ckBy(id);if(!f)return;const n=spDescAll('c',id).le
   sheet(`<h2 style="margin-top:0">${ic('folder',20)} ${esc(f.name)}</h2><p class="sub">ゴミ箱の中のチェッカーのフォルダです。</p><div class="kv"><small>元の場所</small><div>${esc(ckCrumb(f.parent)||'チェッカー直下')}</div></div><div class="kv"><small>中のフォルダ</small><div>${n}個</div></div><div class="kv"><small>入っていた項目</small><div>${m}件(項目自体は消えていません)</div></div>${pn}<button class="pri" onclick="restoreFolder('c','${id}')">元に戻す(復元)</button><button class="pri danger" style="border:1px solid #d6456b" onclick="ckAskPermF('${id}')">完全に削除する</button>`)}
 function ckAskPermF(id){confirmDlg('このフォルダを完全に削除しますか？<br><small>元に戻せません。入っていた項目自体は消えません。</small>',()=>{permFolder('c',id);closeS();render()},'完了',1)}
 const ckRestoreF=id=>restoreFolder('c',id);
-const APP_VER='v1.32(12/27 チャット)';
+const APP_VER='v1.33(12/28 画像の揺れを修正)';
 /* ---- アイコン ---- */
 const IP={
 home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
@@ -1046,18 +1046,21 @@ function chList(){
   TK.off&&TK.off();TK.off=null;TK.peer=null;
   const ids=[...new Set([...TK.list.map(chOther),...FS.l.friends.map(f=>f.uid)])];
   chBox(`<header><button class="sm" onclick="chClose()">‹ 戻る</button><b>チャット</b></header><main id="chl">${ids.map(u=>{const c=TK.list.find(x=>chOther(x)===u),f=friendOf(u),n=c?.unread?.[myId()]||0;return `<button class="rb" onclick="chOpen('${esc(u)}')"><span><span class="chav">${esc(Array.from(f?.name||'?')[0])}</span><b>${esc(f?.name||'フレンドではない相手')}</b><br><small>${esc(c?.last||'まだメッセージはありません')}</small></span><small>${c?chTime(c.at):''}${n?` <em>${n}</em>`:''}</small></button>`}).join('')||'<p class="sub">フレンドができると、ここで話せます。</p>'}<label class="rb"><span>新着の通知を表示する</span><input type="checkbox" ${chLS('colulu-chat-notify')==='off'?'':'checked'} onchange="chLS('colulu-chat-notify',this.checked?'on':'off')"></label></main>`)}
-function chOpen(u){TK.off&&TK.off();Object.assign(TK,{peer:u,n:30,msgs:[],pic:'',fail:[]});const f=friendOf(u);
+function chOpen(u){TK.off&&TK.off();Object.assign(TK,{peer:u,n:30,msgs:[],pic:'',fail:[],marked:'',sig:'',cv:{}});const f=friendOf(u);
   chBox(`<header><button class="sm" onclick="chList()">‹</button><button class="chname" onclick="toast('ID '+'${f?.code?fp(f.code):'—'}')"><b>${esc(f?.name||'相手')}</b></button></header><main id="chm"></main><div id="chp"></div>${f?`<footer><label class="sm">画像<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="chPick(this)"></label><button class="sm" onclick="chLink()">URL</button><input type="text" id="cht" maxlength="1000" placeholder="メッセージ"><button class="sm" onclick="chSend()">送信</button></footer>`:'<p class="sub" style="padding:12px">フレンドではないため、送信できません。</p>'}`);chSub()}
 function chSub(){TK.off&&TK.off();const id=pid(TK.peer);
   TK.off=F.onSnapshot(F.query(F.collection(D,'chats',id,'messages'),F.orderBy('at','desc'),F.limit(TK.n)),{includeMetadataChanges:true},q=>{TK.msgs=q.docs.filter(d=>/^\w+$/.test(d.id)).map(d=>({id:d.id,wait:d.metadata.hasPendingWrites,...d.data()})).reverse();chDraw();chRead()},frFail)}
 function chDraw(){const m=$('#chm');if(!m)return;const c=TK.list.find(x=>chOther(x)===TK.peer),r=c?.read?.[TK.peer],end=m.scrollHeight-m.scrollTop-m.clientHeight<80||!m.childElementCount;
+  const sig=JSON.stringify([TK.msgs.map(x=>[x.id,x.deleted,x.wait]),r?.seconds,TK.fail.length,TK.n]);
+  if(m.childElementCount&&TK.sig===sig)return;TK.sig=sig;
   payLoad();
   m.innerHTML=(TK.msgs.length>=TK.n?'<button class="sm" onclick="TK.n+=30;chSub()">前のメッセージ</button>':'')+TK.msgs.map(x=>{const me=x.from===myId();return `<div class="chm ${me?'me':''}"><div>${x.deleted?'<i>削除されました</i>':x.type==='img'?`<canvas data-m="${x.id}" data-me="${me?1:''}" width="200" height="120">読み込み中</canvas>`:x.type==='link'?`<button class="sm" data-l="${esc(x.text)}">グッズのリンクを開く</button>`:esc(x.text)}</div><small>${me&&!x.wait&&r&&x.at&&r.seconds>=x.at.seconds?'既読 ':''}${x.wait?'送信中':chTime(x.at)}${x.deleted?'':me?` <button onclick="chDel('${x.id}')">削除</button>`:` <button onclick="chReport('${x.id}')">通報</button>`}</small></div>`}).join('')+TK.fail.map((f,i)=>`<div class="chm me"><div>送れませんでした</div><button class="sm" onclick="chRetry(${i})">再送</button></div>`).join('')+(noReadOK()?`<label class="rb"><span>既読を付けない(デモ)</span><input type="checkbox" ${chLS('colulu-chat-noread')==='1'?'checked':''} onchange="chLS('colulu-chat-noread',this.checked?'1':'0');chRead()"></label>`:'');
-  m.querySelectorAll('canvas').forEach(chImg);m.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>chView(b.dataset.l));if(end)m.scrollTop=m.scrollHeight}
+  m.querySelectorAll('canvas').forEach(c=>{const old=TK.cv[c.dataset.m];if(old)c.replaceWith(old);else{TK.cv[c.dataset.m]=c;chImg(c)}});m.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>chView(b.dataset.l));if(end)m.scrollTop=m.scrollHeight}
 async function chRead(){const c=TK.list.find(x=>chOther(x)===TK.peer),last=[...TK.msgs].reverse().find(x=>x.from===TK.peer);
   if(!c||!last?.at||document.visibilityState!=='visible'||(noReadOK()&&chLS('colulu-chat-noread')==='1'))return;
   if((c.read?.[myId()]?.seconds||0)>=last.at.seconds&&!c.unread?.[myId()])return;
-  try{await F.updateDoc(F.doc(D,'chats',c.id),{['read.'+myId()]:F.serverTimestamp(),['unread.'+myId()]:0})}catch(e){}}
+  if(TK.marked===last.id)return;TK.marked=last.id;
+  try{await F.updateDoc(F.doc(D,'chats',c.id),{['read.'+myId()]:F.serverTimestamp(),['unread.'+myId()]:0})}catch(e){TK.marked=''}}
 document.addEventListener('visibilitychange',()=>{if(TK.peer)chRead()});
 async function chPost(type,text,img){const u=TK.peer,id=pid(u),mid=uid(),b=F.writeBatch(D),last=type==='img'?'画像':type==='link'?'リンク':text.slice(0,60),cr=F.doc(D,'chats',id),now=F.serverTimestamp();
   b.set(F.doc(D,'chats',id,'messages',mid),{from:myId(),at:now,type,text,deleted:false});
@@ -1074,7 +1077,7 @@ async function chPick(el){const f=el.files[0];el.value='';if(!f)return;
     if(u.length>=270000)throw {msg:'画像が大きすぎます'};TK.pic=u;
     $('#chp').innerHTML=`<img src="${u}" alt="送る画像"><button class="sm" onclick="$('#chp').innerHTML='';chPost('img','',TK.pic)">送る</button><button class="sm" onclick="$('#chp').innerHTML=''">やめる</button>`}catch(e){toast(e.msg||'この画像は使えません')}}
 async function chData(mid){const k=pid(TK.peer)+mid;if(!TK.img[k]){const d=await F.getDoc(F.doc(D,'chats',pid(TK.peer),'images',mid));TK.img[k]=okImg(d.data()?.data||'')}return TK.img[k]}
-async function chImg(c){try{const src=await chData(c.dataset.m),i=new Image();i.onload=()=>{c.width=i.width;c.height=i.height;c.getContext('2d').drawImage(i,0,0);const code=c.dataset.me?FS.me.code:friendOf(TK.peer)?.code;if(code)chMark(c,fp(code));c.onclick=()=>{const z=document.createElement('canvas');z.id='chz';z.width=c.width;z.height=c.height;z.getContext('2d').drawImage(c,0,0);z.onclick=()=>z.remove();z.oncontextmenu=e=>e.preventDefault();document.body.append(z)};c.oncontextmenu=e=>e.preventDefault()};i.src=src}catch(e){}}
+async function chImg(c){try{const src=await chData(c.dataset.m),i=new Image();i.onload=()=>{const box=$('#chm'),end=box&&box.scrollHeight-box.scrollTop-box.clientHeight<150;c.width=i.width;c.height=i.height;c.getContext('2d').drawImage(i,0,0);if(end)box.scrollTop=box.scrollHeight;const code=c.dataset.me?FS.me.code:friendOf(TK.peer)?.code;if(code)chMark(c,fp(code));c.onclick=()=>{const z=document.createElement('canvas');z.id='chz';z.width=c.width;z.height=c.height;z.getContext('2d').drawImage(c,0,0);z.onclick=()=>z.remove();z.oncontextmenu=e=>e.preventDefault();document.body.append(z)};c.oncontextmenu=e=>e.preventDefault()};i.src=src}catch(e){}}
 function chDel(mid){confirmDlg('このメッセージを削除しますか？',async()=>{try{const id=pid(TK.peer),x=TK.msgs.find(y=>y.id===mid),b=F.writeBatch(D);b.update(F.doc(D,'chats',id,'messages',mid),{deleted:true,text:''});if(x.type==='img')b.delete(F.doc(D,'chats',id,'images',mid));if(TK.msgs.at(-1).id===mid)b.update(F.doc(D,'chats',id),{last:'削除されました',lastFrom:myId()});await b.commit();delete TK.img[id+mid]}catch(e){toast('削除できませんでした')}},'削除する',1)}
 function chLink(){sheet(`<h2>送るグッズ</h2><p class="sub">URLを送っても、相手は見られません。見せるには、フレンド画面の「共有」で許可してください。</p>${live().filter(i=>!i.copied).slice(0,50).map(i=>`<button class="rb" onclick="closeS();chPost('link','colulu://item/${myId()}/${esc(i.id)}')"><span>${esc(i.name)}</span></button>`).join('')}`)}
 async function chView(url){const m=/^colulu:\/\/item\/(\w+)\/([\w-]+)$/.exec(url);if(!m)return toast('このリンクは開けません');
