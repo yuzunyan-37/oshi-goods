@@ -840,7 +840,7 @@ function ckTrashF(id){const f=ckBy(id);if(!f)return;const n=spDescAll('c',id).le
   sheet(`<h2 style="margin-top:0">${ic('folder',20)} ${esc(f.name)}</h2><p class="sub">ゴミ箱の中のチェッカーのフォルダです。</p><div class="kv"><small>元の場所</small><div>${esc(ckCrumb(f.parent)||'チェッカー直下')}</div></div><div class="kv"><small>中のフォルダ</small><div>${n}個</div></div><div class="kv"><small>入っていた項目</small><div>${m}件(項目自体は消えていません)</div></div>${pn}<button class="pri" onclick="restoreFolder('c','${id}')">元に戻す(復元)</button><button class="pri danger" style="border:1px solid #d6456b" onclick="ckAskPermF('${id}')">完全に削除する</button>`)}
 function ckAskPermF(id){confirmDlg('このフォルダを完全に削除しますか？<br><small>元に戻せません。入っていた項目自体は消えません。</small>',()=>{permFolder('c',id);closeS();render()},'完了',1)}
 const ckRestoreF=id=>restoreFolder('c',id);
-const APP_VER='v1.36(12/28 プランの説明)';
+const APP_VER='v1.37(12/29 課金で使える機能)';
 /* ---- アイコン ---- */
 const IP={
 home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
@@ -985,15 +985,15 @@ const pOn=()=>['active','cancel','grace'].includes(PS.st);
 const note=t=>PS.notes.unshift(pDay(pNow())+' '+t);
 const rec=(name,amt,method,status,sub)=>PS.hist.unshift({no:'DEMO-'+Math.random().toString(36).slice(2,10).toUpperCase(),name,amt,method,status,sub,at:pNow()});
 const pbtn=(t,f)=>`<button class="pri" onclick="${f}">${t}</button>`;
-const demoNote='<p role="alert" class="sub">デモ画面です。支払いは発生せず、アプリの機能も変わりません。</p>';
+const demoNote='<p role="alert" class="sub">デモです。支払いは発生しません。デモ購入すると、機能を試せます。</p>';
 function payOpen(){
   payLoad();const on=pOn(),has=k=>on&&(PS.plan===k||PS.plan==='set');
   const hist=sub=>PS.hist.filter(h=>h.sub===sub).map(h=>`<p class="sub">${esc(h.name)} ${h.amt}円 ${esc(h.status)}<br>${pDay(h.at)} / ${esc(h.method)} / ${esc(h.no)}</p>`).join('')||'<p class="sub">ありません。</p>';
   sheet(`<h2>料金プラン(デモ)</h2>${demoNote}
   <div class="mycard"><b>${STL[PS.st]}</b><p class="sub">プラン:${PS.plan?PL[PS.plan][0]:'無料'}<br>契約開始:${pDay(PS.start)}<br>次回決済:${PS.st==='active'?pDay(PS.next):'—'}<br>利用できる期限:${pDay(PS.end)}<br>広告非表示:${has('ad')?'有効':'なし'} / 便利機能:${has('pack')?'有効':'なし'}</p>
   ${PS.st==='active'?pbtn('解約する','payCancel()'):''}${PS.st==='grace'?pbtn('支払い方法を更新して再決済','payRetry()'):''}</div>
-  <h2>月額プラン</h2>${Object.entries(PL).map(([k,p])=>`<div class="mycard"><b>${p[0]}</b><br><b>月額${p[1]}円</b><p class="sub">${PINFO[k][0]}</p><ul>${PINFO[k][1].map(t=>`<li>${t}</li>`).join('')}</ul><button class="pri" onclick="payAsk('plan','${k}')">このプランを選ぶ(デモ)</button></div>`).join('')}<p class="sub">便利機能の多くは準備中です。今ある無料の機能は、これからも無料です。<br>毎月27日に自動決済。いつでも解約でき、支払い済みの期間の終わりまで使えます。月の途中の日割りは未定です。</p>
-  <h2>着せ替えテーマ(見本)</h2><p class="sub">買い切り(150〜1,500円程度)。一度購入すれば、ずっと使えて、不具合の修正も無料です。</p>${TM.map(t=>`<button class="rb" onclick="payAsk('theme','${t[0]}')"><span>${t[1]}</span><small>${PS.themes.includes(t[0])?'購入済み':t[2]+'円'} ›</small></button>`).join('')}
+  <h2>月額プラン</h2>${Object.entries(PL).map(([k,p])=>`<div class="mycard"><b>${p[0]}</b><br><b>月額${p[1]}円</b><p class="sub">${PINFO[k][0]}</p><ul>${PINFO[k][1].map(t=>`<li>${t}</li>`).join('')}</ul><button class="pri" onclick="payAsk('plan','${k}')">このプランを選ぶ(デモ)</button></div>`).join('')}<p class="sub">便利機能は「マイページ」→「便利機能」で使います。今ある無料の機能は、これからも無料です。<br>毎月27日に自動決済。いつでも解約でき、支払い済みの期間の終わりまで使えます。月の途中の日割りは未定です。</p>
+  <h2>着せ替えテーマ(見本)</h2><p class="sub">買い切り(150〜1,500円程度)。一度購入すれば、ずっと使えて、不具合の修正も無料です。</p>${TM.map(t=>`<button class="rb" onclick="payAsk('theme','${t[0]}')"><span>${t[1]}</span><small>${PS.themes.includes(t[0])?'購入済み・適用':t[2]+'円'} ›</small></button>`).join('')}${pbtn('元の色に戻す',"thUse('')")}
   <h2>QRコード発行(1件100円)</h2><p class="sub">選んだグッズごとにQRコードを発行します。まとめ割はありません。購入後の再表示・再印刷は無料です。</p>${live().slice(0,30).map(i=>`<label class="rb"><span>${esc(i.name)}</span>${PS.qr.includes(i.id)?`<button class="sm" onclick="payQrShow('${esc(i.id)}')">再表示(無料)</button>`:`<input type="checkbox" class="qrc" value="${esc(i.id)}" onchange="$('#qrt').textContent=document.querySelectorAll('.qrc:checked').length*100">`}</label>`).join('')||'<p class="sub">グッズを登録すると選べます。</p>'}<p>合計:<b id="qrt">0</b>円</p>${pbtn('QRコードを購入',"payAsk('qr')")}
   <h2>お知らせ</h2>${PS.notes.slice(0,8).map(n=>`<p class="sub">${esc(n)}</p>`).join('')||'<p class="sub">ありません。</p>'}
   <h2>月額の履歴</h2>${hist(true)}<h2>買い切りの履歴</h2>${hist(false)}
@@ -1002,7 +1002,7 @@ function payOpen(){
 function payAsk(kind,k){
   payLoad();let name,amt,ids=[];
   if(kind==='plan'){if(pOn())return toast('契約中です。プラン変更のルールは未定です');[name,amt]=PL[k]}
-  else if(kind==='theme'){if(PS.themes.includes(k))return toast('購入済みです。再適用は無料です(デモ)');const t=TM.find(x=>x[0]===k);name='テーマ '+t[1];amt=t[2]}
+  else if(kind==='theme'){if(PS.themes.includes(k))return thUse(k);const t=TM.find(x=>x[0]===k);name='テーマ '+t[1];amt=t[2]}
   else{ids=[...document.querySelectorAll('.qrc:checked')].map(c=>c.value);if(!ids.length)return toast('グッズを選んでください');name=`QRコード発行 ${ids.length}件`;amt=ids.length*100}
   PC={id:uid(),kind,k,name,amt,ids};
   const ms=['クレジットカード',...(kind!=='plan'?['PayPay']:[]),...(amt>=120&&kind!=='plan'?['コンビニ']:[])];
@@ -1142,5 +1142,51 @@ const pfRender=render;
 render=function(){pfRender();const m=document.querySelector('main');
   if(view==='me'){const f=m.querySelector('button[onclick="go(\'friends\')"]');if(f){f.insertAdjacentHTML('beforebegin',`<button class="rb" onclick="pfOpen()"><span>${ic('users',20)} プロフィール</span><small>›</small></button>`);f.insertAdjacentHTML('afterend',`<button class="rb" onclick="chList()"><span>${ic('chat',20)} チャット</span><small>${AU.user&&chUnread()?'未読'+chUnread()+' ':''}›</small></button>`)}}
   if(view==='set')m.insertAdjacentHTML('beforeend',`<h2>通知設定</h2><label class="rb"><span>アプリを開いている時の通知</span><input type="checkbox" ${chLS('colulu-chat-notify')==='off'?'':'checked'} onchange="chLS('colulu-chat-notify',this.checked?'on':'off')"></label><label class="rb"><span>アプリを閉じている時の通知(デモ)</span><input type="checkbox" ${chLS('colulu-push')==='on'?'checked':''} onchange="chLS('colulu-push',this.checked?'on':'off')"></label><p class="sub">閉じている時の通知は、まだ届きません。設定だけを保存します。</p>`)};
+/* ---- 課金で使える機能。資格の確認は ent() の1か所(本番はサーバーの契約情報に差し替える) ---- */
+function ent(k){payLoad();return pOn()&&(PS.plan===k||PS.plan==='set')}
+const cfGet=()=>{try{return JSON.parse(localStorage.getItem('colulu-custom'))||[]}catch(e){return []}};
+BK_SET.push('colulu-custom');
+const goods=()=>live().filter(i=>i.kind!=='chk');
+const picks=()=>goods().map(i=>`<label class="rb"><span>${esc(i.name)}</span><input type="checkbox" class="pk" value="${esc(i.id)}"></label>`).join('')||'<p>グッズがありません。</p>';
+const yen=v=>Number(String(v||'').normalize('NFKC').replace(/[^\d]/g,''))||0;
+function packOpen(){if(!ent('pack'))return sheet(`<h2>便利機能</h2><p>便利機能パック(月額600円)で使えます。</p>${pbtn('プランを見る(デモ)','payOpen()')}`);
+  sheet(`<h2>便利機能</h2>${pbtn('一括編集','pkBulk()')}${pbtn('高度な検索・絞り込み','pkSearch()')}${pbtn('カスタム項目','pkCustom()')}${pbtn('データ出力(CSV)','pkCsv()')}${pbtn('統計・分析','pkStats()')}`)}
+function pkBulk(){sheet(`<h2>一括編集</h2><p class="sub">入力した欄だけを、選んだグッズに上書きします。</p><input type="text" id="bw" placeholder="作品名"><input type="text" id="bc" placeholder="キャラクター名"><input type="text" id="bg" placeholder="グッズの種類">${picks()}${pbtn('適用','pkBulkRun()')}`)}
+function pkBulkRun(){const v={work:$('#bw').value.trim(),chara:$('#bc').value.trim(),genre:$('#bg').value.trim()},ids=[...document.querySelectorAll('.pk:checked')].map(c=>c.value),keys=Object.keys(v).filter(k=>v[k]);
+  if(!ids.length||!keys.length)return toast('入力とグッズの選択が必要です');
+  confirmDlg(ids.length+'件を上書きしますか？元には戻せません。',()=>{for(const i of goods())if(ids.includes(i.id)){keys.forEach(k=>i[k]=v[k]);put(i)}closeS();render();toast('変更しました')},'適用',1)}
+function pkSearch(){sheet(`<h2>高度な検索</h2><input type="text" id="sq" placeholder="キーワード(カスタム項目も対象)" oninput="pkFind()"><input type="number" id="smin" placeholder="定価の下限" oninput="pkFind()"><input type="number" id="smax" placeholder="定価の上限" oninput="pkFind()"><label class="rb"><span>2個以上だけ</span><input type="checkbox" id="sm" onchange="pkFind()"></label><label class="rb"><span>購入予定だけ</span><input type="checkbox" id="sw" onchange="pkFind()"></label><div id="sr"></div>`);pkFind()}
+function pkFind(){const words=$('#sq').value.trim().toLowerCase().split(/\s+/).filter(Boolean),lo=+$('#smin').value||0,hi=+$('#smax').value||Infinity;
+  const r=goods().filter(i=>{const t=[i.name,i.work,i.chara,i.genre,i.shop,i.memo,...Object.values(i.custom||{})].join(' ').toLowerCase();return words.every(w=>t.includes(w))&&yen(i.price)>=lo&&yen(i.price)<=hi&&(!$('#sm').checked||i.qty>1)&&(!$('#sw').checked||i.wish)});
+  $('#sr').innerHTML=`<p>${r.length}件</p>`+r.map(i=>`<p>${esc(i.name)} <small>${esc(i.work)} ${esc(i.price)}</small></p>`).join('')}
+function pkCustom(){sheet(`<h2>カスタム項目</h2><p class="sub">項目名を1行に1つ(10個まで)</p><textarea id="cf" rows="4">${esc(cfGet().join('\n'))}</textarea>${pbtn('項目を保存','pkCfSave()')}<h2>値を入力するグッズ</h2>${goods().map(i=>`<button class="rb" onclick="pkCfEdit('${esc(i.id)}')"><span>${esc(i.name)}</span></button>`).join('')}`)}
+function pkCfSave(){try{localStorage.setItem('colulu-custom',JSON.stringify([...new Set($('#cf').value.split('\n').map(x=>x.trim().slice(0,20)).filter(Boolean))].slice(0,10)));toast('保存しました')}catch(e){toast('保存できません')}}
+function pkCfEdit(id){const i=goods().find(x=>x.id===id),f=cfGet();if(!f.length)return toast('先に項目を保存してください');
+  sheet(`<h2>${esc(i.name)}</h2>${f.map((n,k)=>`<label class="f">${esc(n)}</label><input type="text" class="cv" data-k="${k}" value="${esc(i.custom?.[n]||'')}">`).join('')}<button class="pri" id="cfs">保存</button>`);
+  $('#cfs').onclick=()=>{i.custom={...i.custom};document.querySelectorAll('.cv').forEach(c=>i.custom[f[c.dataset.k]]=c.value.trim());put(i);toast('保存しました');pkCustom()}}
+function saveFile(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+function pkCsv(){const f=cfGet(),q=v=>{v=String(v??'');if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
+  const rows=[['タイトル','作品名','キャラクター','種類','入手先','発売時期','定価','サイズ','個数','購入予定','メモ',...f],...goods().map(i=>[i.name,i.work,i.chara,i.genre,i.shop,i.period,i.price,i.size,i.qty,i.wish?'はい':'',i.memo,...f.map(n=>i.custom?.[n])])];
+  saveFile('colulu.csv','\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv');toast('CSVを作りました')}
+function pkStats(){const g=goods(),top=k=>{const m={};g.forEach(i=>{const n=i[k]||'未入力';m[n]=(m[n]||0)+(+i.qty||1)});const a=Object.entries(m).sort((x,y)=>y[1]-x[1]).slice(0,5);return a.map(([n,c])=>`<p>${esc(n)} ${c}個<br><span style="display:block;height:8px;border-radius:9px;background:var(--pk);width:${c/a[0][1]*100}%"></span></p>`).join('')};
+  sheet(`<h2>統計・分析</h2><p>${g.length}種類 / ${g.reduce((a,i)=>a+(+i.qty||1),0)}個<br>定価の合計:約${g.reduce((a,i)=>a+yen(i.price)*(+i.qty||1),0).toLocaleString()}円</p><h2>作品別</h2>${top('work')}<h2>キャラクター別</h2>${top('chara')}<h2>種類別</h2>${top('genre')}`)}
+/* 買い切りテーマ */
+const PTH={t1:{bg:'#0f1230',bg2:'#27205c',card:'#1d2150',tx:'#eef0ff',sub:'#aab0e0',pk:'#9db4ff',ln:'#39408a',on:'#0f1230'},t2:{bg:'#fff5f8',bg2:'#ffd9e8',card:'#fff',tx:'#5b2f45',sub:'#a26e86',pk:'#e0528b',ln:'#ffc4da',on:'#fff'},t3:{bg:'#10231f',bg2:'#1d4a40',card:'#173a32',tx:'#f4f1da',sub:'#bdd1bf',pk:'#e8c46a',ln:'#3c6b5d',on:'#10231f'}};
+const thGet=()=>{try{return localStorage.getItem('colulu-paidtheme')}catch(e){return null}};
+const thBase=applyT;applyT=function(i){thBase(i);payLoad();const k=thGet(),p=PS.themes.includes(k)&&PTH[k];if(p)for(const n in p)document.documentElement.style.setProperty('--'+n,p[n])};
+function thUse(k){try{k?localStorage.setItem('colulu-paidtheme',k):localStorage.removeItem('colulu-paidtheme')}catch(e){}applyT(cur);toast(k?'テーマを適用しました':'元の色に戻しました')}
+const thBtn=applyBtn;applyBtn=function(){try{localStorage.removeItem('colulu-paidtheme')}catch(e){}thBtn()};
+/* QRコード。開いた人は、所有者の共有許可がある場合だけ中身を見られる */
+function qrLib(){return window.qrcode?Promise.resolve():new Promise((ok,ng)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';s.onload=ok;s.onerror=()=>{s.remove();ng()};document.head.append(s)})}
+payQrShow=async function(id){if(!AU.user)return toast('QRコードの表示にはGoogleログインが必要です');
+  try{await qrLib();const q=qrcode(0,'M');q.addData(`https://yuzunyan-37.github.io/oshi-goods/?item=${myId()}_${id}`);q.make();const svg=q.createSvgTag({cellSize:6,margin:12});
+    sheet(`<h2>QRコード</h2><p>${esc(goods().find(x=>x.id===id)?.name||'')}</p><div style="text-align:center;background:#fff">${svg}</div><p class="sub">相手に見せるには、フレンド画面の「共有」で許可してください。</p><button class="pri" id="qrs">画像を保存(再ダウンロード無料)</button>${pbtn('戻る','payOpen()')}`);
+    $('#qrs').onclick=()=>saveFile('colulu-qr.svg',svg.replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"'),'image/svg+xml')}catch(e){toast('QRコードを作れませんでした。通信を確認してください')}};
+let qrItem=new URLSearchParams(location.search).get('item');
+const qrStart=frStart;frStart=async function(){await qrStart();const m=/^([A-Za-z0-9]+)_([\w-]+)$/.exec(qrItem||'');if(m&&FS.me){qrItem=null;chView(`colulu://item/${m[1]}/${m[2]}`)}};
+const ftRender=render;render=function(){ftRender();const m=document.querySelector('main');
+  if(view==='home'&&!ent('ad'))m.insertAdjacentHTML('beforeend','<div class="empty" style="margin-top:16px">広告枠(準備中)</div>');
+  if(view==='me')m.querySelector('button[onclick="chList()"]')?.insertAdjacentHTML('afterend',`<button class="rb" onclick="packOpen()"><span>${ic('wand',20)} 便利機能</span><small>${ent('pack')?'':'パック限定 '}›</small></button>`)};
+applyT(cur);render();
 authInit();
 </script></body></html>
