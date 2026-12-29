@@ -172,8 +172,11 @@ let db=null,items=[],view='home',flt='',tmp=null,armed=false;
 
 /* ---- 保存(IndexedDB) ---- */
 function openDB(){return new Promise((ok,ng)=>{try{const r=indexedDB.open('oshi',1);r.onupgradeneeded=()=>r.result.createObjectStore('g',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error)}catch(e){ng(e)}})}
-function put(i){if(i&&i._p)return;try{db&&db.transaction('g','readwrite').objectStore('g').put(i)}catch(e){}}
-function del(id){try{db&&db.transaction('g','readwrite').objectStore('g').delete(id)}catch(e){}}
+function saveWarn(){let d=$('#savew');if(!d){d=document.createElement('div');d.id='savew';d.setAttribute('role','alert');d.style.cssText='position:fixed;left:10px;right:10px;top:10px;z-index:60;background:#b3261e;color:#fff;padding:14px;border-radius:14px';document.body.append(d)}d.innerHTML='<b>保存できませんでした。</b><br>この変更は、開き直すと消える可能性があります。端末の空き容量を確認して、もう一度操作してください。<br><button onclick="this.parentNode.remove()" style="margin-top:8px;padding:6px 16px">閉じる</button>'}
+function idbDo(fn){try{if(!db)return saveWarn();const t=db.transaction('g','readwrite');t.onabort=saveWarn;fn(t.objectStore('g'))}catch(e){saveWarn()}}
+function put(i){if(i&&i._p)return;idbDo(o=>o.put(i))}
+function del(id){idbDo(o=>o.delete(id))}
+const lsBase=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){try{lsBase.call(this,k,v)}catch(e){if(String(k).startsWith('oshi-')||String(k).startsWith('colulu-'))saveWarn();throw e}};
 function loadAll(){return new Promise(ok=>{try{const r=db.transaction('g').objectStore('g').getAll();r.onsuccess=()=>ok(r.result||[]);r.onerror=()=>ok([])}catch(e){ok([])}})}
 
 /* ---- 画像処理と簡易マッチング ---- */
@@ -336,7 +339,7 @@ trash(){const gs=items.filter(i=>i.del),fs=folders.filter(f=>f.del&&f.delTop),cs
    :`<div class="hitw"><button class="hit" onclick="ckTrashF('${r.k.id}')">${thumb('','folder')}<div><b>${esc(r.k.name)}</b><small class="sub">チェッカーのフォルダ ・ 中のフォルダ${spDescAll('c',r.k.id).length-1}個</small></div></button><button class="rst" onclick="ckRestoreF('${r.k.id}')">復元</button></div>`;
   return `<button class="bk" onclick="go('me')">‹ マイページ</button><h1>ゴミ箱</h1><p class="sub">削除したグッズ情報・チェック項目・フォルダは、ここにだけ残ります。ここから削除すると完全に消えて、元に戻せません。</p><div class="trt">${tabs.map(([k,n,c])=>`<button class="${T===k?'on':''}" onclick="setTr('${k}')">${n}(${c})</button>`).join('')}</div>${rows.length?`<button class="pri danger" style="margin:6px 0 12px;border:1px solid #d6456b" onclick="askEmpty('${T}')">${ic('trash',18)} ${lbl}完全に削除(${rows.length}件)</button>`:''}${rows.length?rows.map(row).join(''):'<div class="empty">ここには何もありません。</div>'}`},
 wish(){return `<div class="hdr"><h1>購入予定リスト</h1><button class="bell" onclick="pickSheet('wish')" aria-label="購入予定を追加">${ic('plus',20)}</button></div><p class="sub">欲しいグッズをチェック。買ったらタップして所持に移せます。</p><div style="height:12px"></div>${list(wish(),'購入予定はありません。<br>右上の＋から、写真を撮るか画像を選んで追加できます。')}`},
-theme(){return `<button class="bk" onclick="go('me')">‹ マイページ</button><h1>テーマ</h1><p class="sub">アプリ全体の色合いを選べます。選んだら「適用」を押してください。</p><div class="swg">${T.map((t,i)=>`<button class="sw ${pend===i?'on':''}" onclick="pickT(${i})" aria-pressed="${pend===i}"><i style="background:${t.sw||pal(t,isDark()).pk};color:${t.sw==='#fff'?'#333':pal(t,isDark()).on}">${pend===i?ic('check',20):''}</i><span>${t.n}${cur===i?'<br>(使用中)':''}</span></button>`).join('')}</div><button class="pri" onclick="applyBtn()" ${pend===cur?'disabled':''}>適用</button>`},
+theme(){return `<button class="bk" onclick="go('me')">‹ マイページ</button><h1>テーマ</h1><p class="sub">アプリ全体の色合いを選べます。選んだら「適用」を押してください。</p><div class="swg">${T.map((t,i)=>`<button class="sw ${pend===i?'on':''}" onclick="pickT(${i})" aria-pressed="${pend===i}"><i style="background:${t.sw||pal(t,isDark()).pk};color:${t.sw==='#fff'?'#333':t.sw==='#000'?'#fff':pal(t,isDark()).on}">${pend===i?ic('check',20):''}</i><span>${t.n}${cur===i?'<br>(使用中)':''}</span></button>`).join('')}</div><button class="pri" onclick="applyBtn()" ${pend===cur?'disabled':''}>適用</button>`},
 notice(){return `<button class="bk" onclick="go('me')">‹ マイページ</button><h1>お知らせ</h1><div class="empty">お知らせはありません。<br>アプリの更新情報などが届くと、ここに表示されます。</div>`},
 acc(){return authView()},
 set(){const o=[['auto','端末に合わせる','スマホの設定に合わせて切り替わります。'],['light','ライトモード','明るい配色で表示します。'],['dark','ダークモード','暗い配色で表示します。']];
@@ -840,7 +843,7 @@ function ckTrashF(id){const f=ckBy(id);if(!f)return;const n=spDescAll('c',id).le
   sheet(`<h2 style="margin-top:0">${ic('folder',20)} ${esc(f.name)}</h2><p class="sub">ゴミ箱の中のチェッカーのフォルダです。</p><div class="kv"><small>元の場所</small><div>${esc(ckCrumb(f.parent)||'チェッカー直下')}</div></div><div class="kv"><small>中のフォルダ</small><div>${n}個</div></div><div class="kv"><small>入っていた項目</small><div>${m}件(項目自体は消えていません)</div></div>${pn}<button class="pri" onclick="restoreFolder('c','${id}')">元に戻す(復元)</button><button class="pri danger" style="border:1px solid #d6456b" onclick="ckAskPermF('${id}')">完全に削除する</button>`)}
 function ckAskPermF(id){confirmDlg('このフォルダを完全に削除しますか？<br><small>元に戻せません。入っていた項目自体は消えません。</small>',()=>{permFolder('c',id);closeS();render()},'完了',1)}
 const ckRestoreF=id=>restoreFolder('c',id);
-const APP_VER='v1.37(12/29 課金で使える機能)';
+const APP_VER='v1.39(12/29 保存通知・黒・グループ)';
 /* ---- アイコン ---- */
 const IP={
 home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
@@ -870,11 +873,11 @@ const ic=(n,z=22)=>`<svg class="ic" width="${z}" height="${z}" viewBox="0 0 24 2
 /* ---- テーマ ---- */
 const T=[['ピンク',338,85,55],['ローズ',355,70,52],['コーラル',12,85,52],['ピーチ',25,90,46],['クリーム',45,90,38],['レモン',55,85,34],['ライム',85,60,34],['ミント',150,55,34],['ターコイズ',175,65,32],['水色',200,75,42],['スカイ',215,80,48],['コバルト',230,70,55],['ラベンダー',260,65,58],['ライラック',285,55,52],['ベリー',310,55,48],['ベージュ',30,35,40],
 ['白',0,0,38,{sw:'#fff',l:{bg:'hsl(0 0% 93%)',bg2:'hsl(0 0% 89%)',card:'hsl(0 0% 98%)',pk:'hsl(0 0% 32%)',pk2:'hsl(0 0% 90%)',ln:'hsl(0 0% 84%)',tx:'hsl(0 0% 18%)',sub:'hsl(0 0% 42%)',sh:'hsl(0 0% 0% / .10)'},d:{bg:'hsl(0 0% 93%)',bg2:'hsl(0 0% 89%)',card:'hsl(0 0% 98%)',pk:'hsl(0 0% 32%)',pk2:'hsl(0 0% 90%)',ln:'hsl(0 0% 84%)',tx:'hsl(0 0% 18%)',sub:'hsl(0 0% 42%)',on:'#fff',sh:'hsl(0 0% 0% / .10)'}}],
-['黒',0,0,10,{sw:'#000',l:{bg:'hsl(0 0% 90%)',bg2:'hsl(0 0% 81%)',card:'hsl(0 0% 97%)',pk:'hsl(0 0% 10%)',pk2:'hsl(0 0% 78%)',ln:'hsl(0 0% 68%)',tx:'hsl(0 0% 8%)',sub:'hsl(0 0% 32%)'},d:{bg:'hsl(0 0% 8%)',bg2:'hsl(0 0% 13%)',card:'hsl(0 0% 18%)',pk:'hsl(0 0% 80%)',pk2:'hsl(0 0% 26%)',ln:'hsl(0 0% 30%)',tx:'hsl(0 0% 95%)',sub:'hsl(0 0% 65%)',on:'hsl(0 0% 6%)'}}]].map(([n,h,s,p,x])=>({n,h,s,p,x,sw:x&&x.sw}));
+['黒',0,0,10,{sw:'#000',l:{bg:'#000',bg2:'#000',card:'#161616',pk:'#e6e6e6',pk2:'#262626',ln:'#3a3a3a',tx:'#f5f5f5',sub:'#a8a8a8',ac:'#e6e6e6',on:'#000',sh:'transparent'},d:{bg:'hsl(0 0% 8%)',bg2:'hsl(0 0% 13%)',card:'hsl(0 0% 18%)',pk:'hsl(0 0% 80%)',pk2:'hsl(0 0% 26%)',ln:'hsl(0 0% 30%)',tx:'hsl(0 0% 95%)',sub:'hsl(0 0% 65%)',on:'hsl(0 0% 6%)'}}]].map(([n,h,s,p,x])=>({n,h,s,p,x,sw:x&&x.sw}));
 const hs=(h,s,l)=>`hsl(${h} ${Math.round(s)}% ${l}%)`;
-function pal(t,dk){return t.x?Object.assign(pal0(t,0),t.x.l,{on:'#fff'}):pal0(t,dk)}
+function pal(t,dk){return t.x?Object.assign(pal0(t,0),{on:'#fff'},t.x.l):pal0(t,dk)}
 function pal0(t,dk){const{h,s,p}=t;return dk?{bg:hs(h,s*.22,13),bg2:hs(h,s*.26,18),card:hs(h,s*.2,20),pk:hs(h,s*.45,62),pk2:hs(h,s*.22,29),ln:hs(h,s*.2,34),tx:hs(h,22,92),sub:hs(h,12,70),on:hs(h,30,12),ac:hs(h,s*.5,78),sh:'rgba(0,0,0,.35)'}:{bg:hs(h,s*.8,96),bg2:hs(h,s*.9,92),card:hs(h,s*.45,99),pk:hs(h,s*.8,76),pk2:hs(h,s*.85,91),ln:hs(h,s*.65,85),tx:hs(h,32,26),sub:hs(h,16,38),on:hs(h,40,20),ac:hs(h,s,h>=35&&h<=100?26:h>=140&&h<=190?26:Math.min(p,34)),sh:`hsl(${h} ${s}% 50% / .14)`}}
-function applyT(i){const dk=isDark(),p=pal(T[i],dk),s=document.documentElement.style;for(const k in p)s.setProperty('--'+k,p[k]);s.colorScheme=dk&&!T[i].x?'dark':'light'}
+function applyT(i){const dk=isDark(),p=pal(T[i],dk),s=document.documentElement.style;for(const k in p)s.setProperty('--'+k,p[k]);s.colorScheme=T[i].n==='黒'||(dk&&!T[i].x)?'dark':'light'}
 let cur=0,pend=0,mode='auto',pm='auto';
 try{const m=localStorage.getItem('oshi-mode');if(m==='light'||m==='dark')mode=m}catch(e){}
 const isDark=()=>mode==='dark'||(mode==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
@@ -960,7 +963,7 @@ async function bkRun(){
     const tx=fn=>new Promise((ok,ng)=>{const t=db.transaction('g','readwrite',{durability:'strict'});t.oncomplete=ok;t.onabort=()=>ng(t.error||Error('保存できませんでした'));fn(t.objectStore('g'))});
     for(const d of p.add){await tx(s=>s.add(d));bkBusy('復元中… '+(++done)+' / '+p.add.length)}
     for(const [id,fs] of p.join)if(fs.length)await tx(s=>{s.get(id).onsuccess=e=>{const r=e.target.result;if(!r)return;const m=[...new Set([...(r.folders||[]),...fs])];if(m.length>(r.folders||[]).length)s.put({...r,folders:m})}});
-    if(setting)for(const x of bkData.s)localStorage.setItem(x.k,x.v);
+    for(const x of bkData.s)if(setting||(x.k.startsWith('colulu-')&&!localStorage.getItem(x.k)))localStorage.setItem(x.k,x.v);
     localStorage.removeItem('oshi-restore');bkBusy('復元できました。読み込み直します…');setTimeout(()=>location.reload(),1500)
   }catch(e){bkBusy();toast('途中で止まりました('+done+'件追加)。空き容量を確認して、同じファイルでやり直してください')}}
 const bkRender=render;
@@ -971,10 +974,10 @@ render=function(){abRender();if(view==='set')document.querySelector('main').inse
 const PL={ad:['広告非表示プラン',280],pack:['便利機能パック',600],set:['セットプラン',880]};
 const TM=[['t1','星空(仮)',150],['t2','さくら(仮)',500],['t3','宝石箱(仮)',1500]];
 const STL={none:'未契約',active:'契約中',cancel:'解約予約中',failed:'決済失敗',grace:'支払い猶予期間中(決済失敗)',ended:'契約終了'};
-const PKF='一括編集、高度な検索・絞り込み、カスタム項目、高度なデータ出力、統計・分析、既読を付けずに閲覧';
+
 let PS,PC=null;
 const PINFO={ad:['広告をなくして、すっきり使いたい人向け',['契約中は広告を表示しません(広告は準備中)']],
-pack:['整理や分析をもっと便利にしたい人向け',['一括編集','高度な検索・絞り込み','カスタム項目','高度なデータ出力','統計・分析','既読を付けずにメッセージを見る(デモ)']],
+pack:['推し活を続けて管理したい人向け',['集め具合と、持っていないグッズの一覧','予約・発売日の管理(3日前からアプリを開くとお知らせ)','出費の記録と月の予算','交換・譲渡の管理(譲・求をフレンドに送る)']],
 set:['広告非表示と便利機能の両方がほしい人向け',['広告非表示プランの内容すべて','便利機能パックの内容すべて','料金は2つの合計と同じです(割引なし)']]};
 const pkey=()=>'colulu-demo-pay:'+(AU.user?AU.user.uid:'guest');
 function payLoad(){PS={st:'none',plan:null,start:0,next:0,end:0,now:0,grace:7,themes:[],qr:[],hist:[],notes:[],done:[]};try{Object.assign(PS,JSON.parse(localStorage.getItem(pkey())||'{}'))}catch(e){}}
@@ -1035,8 +1038,8 @@ function payQrShow(id){const i=live().find(x=>x.id===id);let h=bkHash(id),c='';f
 const TK={list:[],peer:null,n:30,msgs:[],img:{},off:null,pic:'',fail:[],seen:{},ready:false};
 const chLS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
 const chOther=c=>c.users.find(x=>x!==myId()),chTime=t=>t?t.toDate().toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'送信中';
-const chUnread=()=>TK.list.reduce((a,c)=>a+(c.unread?.[myId()]||0),0);
-const noReadOK=()=>{payLoad();return pOn()&&['pack','set'].includes(PS.plan)};
+const chUnread=()=>[...TK.list,...GP.list].reduce((a,c)=>a+(c.unread?.[myId()]||0),0);
+const noReadOK=()=>false;
 const chStartBase=frStart;
 frStart=async function(){chClose();Object.assign(TK,{list:[],seen:{},ready:false,fail:[],img:{}});await chStartBase();
   if(!FS.me||!AU.user)return;
@@ -1110,34 +1113,42 @@ const gStartBase=frStart;
 frStart=async function(){Object.assign(GP,{list:[],seen:{},ready:false});await gStartBase();if(!FS.me||!AU.user)return;
   subs.push(F.onSnapshot(F.query(F.collection(D,'groups'),F.where('members','array-contains',myId())),q=>{GP.list=q.docs.filter(d=>/^\w+$/.test(d.id)).map(d=>({id:d.id,...d.data()}));
     for(const g of GP.list){const s=g.at?.seconds;if(s&&GP.ready&&GP.seen[g.id]!==s&&g.lastFrom!==myId()&&GP.g!==g.id&&chLS('colulu-chat-notify')!=='off')toast(g.name+':'+g.last);if(s)GP.seen[g.id]=s}
-    GP.ready=true;if($('#chl'))chList()},frFail))};
+    GP.ready=true;gRead();if($('#chl'))chList();else if(view==='me')render()},frFail))};
 const gCloseBase=chClose;chClose=function(){gStop();gCloseBase()};
 function gStop(){GP.off&&GP.off();GP.off=null;GP.g=null}
 const gListBase=chList;
-chList=function(){gStop();gListBase();$('#chl')?.insertAdjacentHTML('afterbegin',`<h2>グループ</h2>${GP.list.map(g=>`<button class="rb" onclick="gOpen('${g.id}')"><span><b>${esc(g.name)}</b><br><small>${esc(g.last||'')}</small></span><small>${g.members.length}人 ›</small></button>`).join('')}<button class="pri" onclick="gNew()">グループを作る</button><h2>個別チャット</h2>`)};
+chList=function(){gStop();gListBase();$('#chl')?.insertAdjacentHTML('afterbegin',`<h2>グループ</h2>${GP.list.map(g=>`<button class="rb" onclick="gOpen('${g.id}')"><span><b>${esc(g.name)}</b><br><small>${esc(g.last||'')}</small></span><small>${g.members.length}人 ${g.unread?.[myId()]?`<em>${g.unread[myId()]}</em>`:'›'}</small></button>`).join('')}<button class="pri" onclick="gNew()">グループを作る</button><h2>個別チャット</h2>`)};
 function gNew(){sheet(`<h2>グループを作る</h2><input type="text" id="gn" maxlength="30" placeholder="グループ名"><button class="pri" onclick="gCreate()">作成</button>`)}
 async function gCreate(){const name=$('#gn').value.trim();if(!name)return;const id=uid();
   try{await F.setDoc(ref('groups',id),{name,owner:myId(),members:[myId()],info:{[myId()]:{n:FS.me.name,c:FS.me.code}},last:'',lastFrom:myId(),at:F.serverTimestamp()});closeS();toast('作成しました。「メンバー」から追加してください')}catch(e){toast('作れませんでした')}}
 function gOpen(id){chClose();Object.assign(GP,{g:id,n:30,msgs:[],cv:{},sig:''});const g=GP.list.find(x=>x.id===id);if(!g)return chList();
-  chBox(`<header><button class="sm" onclick="chList()">‹</button><b>${esc(g.name)}</b><button class="sm" onclick="gMembers()">メンバー</button></header><main id="gm"></main><footer><label class="sm">画像<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="gPick(this)"></label><input type="text" id="gt" maxlength="1000" placeholder="メッセージ"><button class="sm" onclick="gSend()">送信</button></footer>`);gSub()}
+  chBox(`<header><button class="sm" onclick="chList()">‹</button><b>${esc(g.name)}</b><button class="sm" onclick="gMembers()">メンバー</button></header><main id="gm"></main><footer><label class="sm">画像<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="gPick(this)"></label><input type="text" id="gt" maxlength="1000" placeholder="メッセージ"><button class="sm" onclick="gSend()">送信</button></footer>`);gSub();gRead()}
 function gSub(){GP.off&&GP.off();GP.off=F.onSnapshot(F.query(F.collection(D,'groups',GP.g,'messages'),F.orderBy('at','desc'),F.limit(GP.n)),{includeMetadataChanges:true},q=>{GP.msgs=q.docs.filter(d=>/^\w+$/.test(d.id)).map(d=>({id:d.id,wait:d.metadata.hasPendingWrites,...d.data()})).reverse();gDraw()},frFail)}
 function gDraw(){const m=$('#gm'),g=GP.list.find(x=>x.id===GP.g);if(!m||!g)return;const sig=JSON.stringify([GP.msgs.map(x=>[x.id,x.deleted,x.wait]),GP.n]);if(GP.sig===sig)return;GP.sig=sig;
-  m.innerHTML=(GP.msgs.length>=GP.n?'<button class="sm" onclick="GP.n+=30;gSub()">前のメッセージ</button>':'')+GP.msgs.filter(x=>!FS.blocks.some(b=>b.to===x.from)).map(x=>{const me=x.from===myId();return `<div class="chm ${me?'me':''}">${me?'':`<small>${av(friendOf(x.from),g.info[x.from]?.n)}${esc(g.info[x.from]?.n||'')}</small>`}<div>${x.deleted?'<i>削除されました</i>':x.type==='img'?`<canvas data-m="${x.id}" data-f="${esc(x.from)}" width="200" height="120"></canvas>`:esc(x.text)}</div><small>${x.wait?'送信中':chTime(x.at)}${me&&!x.deleted?` <button onclick="gDel('${x.id}')">削除</button>`:''}</small></div>`}).join('');
+  m.innerHTML=(GP.msgs.length>=GP.n?'<button class="sm" onclick="GP.n+=30;gSub()">前のメッセージ</button>':'')+GP.msgs.filter(x=>!FS.blocks.some(b=>b.to===x.from)).map(x=>{const me=x.from===myId();return `<div class="chm ${me?'me':''}">${me?'':`<small>${av(friendOf(x.from),g.info[x.from]?.n)}${esc(g.info[x.from]?.n||'')}</small>`}<div>${x.deleted?'<i>削除されました</i>':x.type==='img'?`<canvas data-m="${x.id}" data-f="${esc(x.from)}" width="200" height="120"></canvas>`:esc(x.text)}</div><small>${x.wait?'送信中':chTime(x.at)}${x.deleted?'':me?` <button onclick="gDel('${x.id}')">削除</button>`:` <button onclick="gReport('${x.id}')">通報</button>`}</small></div>`}).join('');
   m.querySelectorAll('canvas').forEach(c=>{const old=GP.cv[c.dataset.m];if(old)return c.replaceWith(old);GP.cv[c.dataset.m]=c;gImg(c,g)});m.scrollTop=m.scrollHeight}
 const chWait=(c,t='画像を読み込み中…')=>{const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);x.fillStyle='#8884';x.fillRect(0,0,c.width,c.height);x.fillStyle='#888';x.font='13px sans-serif';x.textAlign='center';x.fillText(t,c.width/2,c.height/2);x.textAlign='left'};
 async function gImg(c,g){chWait(c);try{const d=(await F.getDoc(F.doc(D,'groups',g.id,'images',c.dataset.m))).data(),i=new Image();i.onload=()=>{c.width=i.width;c.height=i.height;c.getContext('2d').drawImage(i,0,0);chMark(c,fp(g.info[c.dataset.f]?.c||''));const b=$('#gm');if(b)b.scrollTop=b.scrollHeight};i.src=okImg(d.data)}catch(e){chWait(c,'読み込めませんでした')}}
 async function gPost(type,text,img){const id=GP.g,mid=uid(),b=F.writeBatch(D),now=F.serverTimestamp();
   b.set(F.doc(D,'groups',id,'messages',mid),{from:myId(),at:now,type,text,deleted:false});if(img)b.set(F.doc(D,'groups',id,'images',mid),{data:img});
-  b.update(ref('groups',id),{last:type==='img'?'画像':text.slice(0,60),lastFrom:myId(),at:now});
+  b.update(ref('groups',id),{last:type==='img'?'画像':text.slice(0,60),lastFrom:myId(),at:now,...Object.fromEntries((GP.list.find(x=>x.id===id)?.members||[]).filter(u=>u!==myId()).map(u=>['unread.'+u,F.increment(1)]))});
   try{await b.commit()}catch(e){toast('送れませんでした');if(type==='text'&&$('#gt'))$('#gt').value=text}}
 function gSend(){const t=$('#gt'),v=t.value.trim();if(v){t.value='';gPost('text',v)}}
 async function gPick(el){const f=el.files[0];el.value='';if(!f)return;try{const m=await createImageBitmap(await (await fetch(await inqImg(f))).blob()),c=document.createElement('canvas'),k=Math.min(1,560/Math.max(m.width,m.height));c.width=m.width*k;c.height=m.height*k;c.getContext('2d').drawImage(m,0,0,c.width,c.height);chMark(c,fp(FS.me.code));GP.pic=c.toDataURL('image/jpeg',.55);
   if(GP.pic.length>=270000)throw 0;sheet(`<img class="pv" src="${GP.pic}" alt="送る画像"><button class="pri" onclick="closeS();gPost('img','',GP.pic)">送る</button><button class="pri" onclick="closeS()">やめる</button>`)}catch(e){toast('この画像は使えません')}}
 function gDel(mid){confirmDlg('このメッセージを削除しますか？',async()=>{try{const b=F.writeBatch(D),x=GP.msgs.find(y=>y.id===mid);b.update(F.doc(D,'groups',GP.g,'messages',mid),{deleted:true,text:''});if(x.type==='img')b.delete(F.doc(D,'groups',GP.g,'images',mid));if(GP.msgs.at(-1).id===mid)b.update(ref('groups',GP.g),{last:'削除されました',lastFrom:myId()});await b.commit()}catch(e){toast('削除できませんでした')}},'削除する',1)}
 function gMembers(){const g=GP.list.find(x=>x.id===GP.g),own=g.owner===myId();
-  sheet(`<h2>メンバー(${g.members.length}/10)</h2>${g.members.map(u=>`<p>${esc(g.info[u]?.n||'')}${u===g.owner?'(管理者)':''}</p>`).join('')}${own?'<h2>フレンドを追加</h2>'+FS.l.friends.filter(f=>!g.members.includes(f.uid)).map(f=>`<button class="rb" onclick="gAdd('${f.uid}')"><span>${av(f)}${esc(f.name)}</span></button>`).join(''):`<button class="pri" onclick="gLeave()">グループを抜ける</button>`}`)}
+  sheet(`<h2>メンバー(${g.members.length}/10)</h2>${g.members.map(u=>`<p>${esc(g.info[u]?.n||'')}${u===g.owner?'(管理者)':''}</p>`).join('')}${own?'<h2>フレンドを追加</h2>'+FS.l.friends.filter(f=>!g.members.includes(f.uid)).map(f=>`<button class="rb" onclick="gAdd('${f.uid}')"><span>${av(f)}${esc(f.name)}</span></button>`).join(''):''}${pbtn(own?'グループを解散する':'グループを抜ける',own?'gEnd()':'gLeave()')}`)}
 async function gAdd(u){const g=GP.list.find(x=>x.id===GP.g),f=friendOf(u);try{await F.updateDoc(ref('groups',g.id),{members:[...g.members,u],['info.'+u]:{n:f.name,c:f.code}});closeS();toast('追加しました')}catch(e){toast('追加できませんでした')}}
 function gLeave(){const g=GP.list.find(x=>x.id===GP.g);confirmDlg('このグループを抜けますか？',async()=>{try{await F.updateDoc(ref('groups',g.id),{members:g.members.filter(u=>u!==myId())});closeS();chList()}catch(e){toast('抜けられませんでした')}},'抜ける',1)}
+async function gRead(){const g=GP.list.find(x=>x.id===GP.g);if(!g?.unread?.[myId()]||document.visibilityState!=='visible')return;try{await F.updateDoc(ref('groups',g.id),{['unread.'+myId()]:0})}catch(e){}}
+document.addEventListener('visibilitychange',gRead);
+function gEnd(){const id=GP.g;confirmDlg('グループを解散しますか？全員が見られなくなり、元に戻せません。',async()=>{try{await F.deleteDoc(ref('groups',id));closeS();chList()}catch(e){toast('解散できませんでした')}},'解散する',1)}
+function gReport(mid){const x=GP.msgs.find(y=>y.id===mid),gid=GP.g;sheet(`<h2>メッセージの通報</h2><p class="sub">このメッセージの内容と画像が運営に送られます。</p><input type="text" id="gr" maxlength="500" placeholder="理由(必須)"><button class="pri" id="grs">送信</button>`);
+  $('#grs').onclick=async()=>{const why=$('#gr').value.trim();if(!why)return toast('理由を入力してください');$('#grs').disabled=true;
+    try{const no='Q'+uid().toUpperCase(),img=x.type==='img'?okImg((await F.getDoc(F.doc(D,'groups',gid,'images',mid))).data()?.data||''):'',b=F.writeBatch(D);
+      b.set(ref('reports',no),{no,from:myId(),code:FS.me.code,name:FS.me.name,target:x.from,category:'迷惑行為',body:why,at:F.serverTimestamp(),status:'open',assignee:'',hasImg:!!img,chat:'group:'+gid,group:gid,msg:mid,quote:x.text});
+      if(img)b.set(F.doc(D,'reports',no,'files','img'),{data:img});await b.commit();closeS();toast('通報しました')}catch(e){toast('送れませんでした');$('#grs').disabled=false}}}
 const pfRender=render;
 render=function(){pfRender();const m=document.querySelector('main');
   if(view==='me'){const f=m.querySelector('button[onclick="go(\'friends\')"]');if(f){f.insertAdjacentHTML('beforebegin',`<button class="rb" onclick="pfOpen()"><span>${ic('users',20)} プロフィール</span><small>›</small></button>`);f.insertAdjacentHTML('afterend',`<button class="rb" onclick="chList()"><span>${ic('chat',20)} チャット</span><small>${AU.user&&chUnread()?'未読'+chUnread()+' ':''}›</small></button>`)}}
@@ -1149,27 +1160,29 @@ BK_SET.push('colulu-custom');
 const goods=()=>live().filter(i=>i.kind!=='chk');
 const picks=()=>goods().map(i=>`<label class="rb"><span>${esc(i.name)}</span><input type="checkbox" class="pk" value="${esc(i.id)}"></label>`).join('')||'<p>グッズがありません。</p>';
 const yen=v=>Number(String(v||'').normalize('NFKC').replace(/[^\d]/g,''))||0;
-function packOpen(){if(!ent('pack'))return sheet(`<h2>便利機能</h2><p>便利機能パック(月額600円)で使えます。</p>${pbtn('プランを見る(デモ)','payOpen()')}`);
-  sheet(`<h2>便利機能</h2>${pbtn('一括編集','pkBulk()')}${pbtn('高度な検索・絞り込み','pkSearch()')}${pbtn('カスタム項目','pkCustom()')}${pbtn('データ出力(CSV)','pkCsv()')}${pbtn('統計・分析','pkStats()')}`)}
-function pkBulk(){sheet(`<h2>一括編集</h2><p class="sub">入力した欄だけを、選んだグッズに上書きします。</p><input type="text" id="bw" placeholder="作品名"><input type="text" id="bc" placeholder="キャラクター名"><input type="text" id="bg" placeholder="グッズの種類">${picks()}${pbtn('適用','pkBulkRun()')}`)}
-function pkBulkRun(){const v={work:$('#bw').value.trim(),chara:$('#bc').value.trim(),genre:$('#bg').value.trim()},ids=[...document.querySelectorAll('.pk:checked')].map(c=>c.value),keys=Object.keys(v).filter(k=>v[k]);
-  if(!ids.length||!keys.length)return toast('入力とグッズの選択が必要です');
-  confirmDlg(ids.length+'件を上書きしますか？元には戻せません。',()=>{for(const i of goods())if(ids.includes(i.id)){keys.forEach(k=>i[k]=v[k]);put(i)}closeS();render();toast('変更しました')},'適用',1)}
-function pkSearch(){sheet(`<h2>高度な検索</h2><input type="text" id="sq" placeholder="キーワード(カスタム項目も対象)" oninput="pkFind()"><input type="number" id="smin" placeholder="定価の下限" oninput="pkFind()"><input type="number" id="smax" placeholder="定価の上限" oninput="pkFind()"><label class="rb"><span>2個以上だけ</span><input type="checkbox" id="sm" onchange="pkFind()"></label><label class="rb"><span>購入予定だけ</span><input type="checkbox" id="sw" onchange="pkFind()"></label><div id="sr"></div>`);pkFind()}
-function pkFind(){const words=$('#sq').value.trim().toLowerCase().split(/\s+/).filter(Boolean),lo=+$('#smin').value||0,hi=+$('#smax').value||Infinity;
-  const r=goods().filter(i=>{const t=[i.name,i.work,i.chara,i.genre,i.shop,i.memo,...Object.values(i.custom||{})].join(' ').toLowerCase();return words.every(w=>t.includes(w))&&yen(i.price)>=lo&&yen(i.price)<=hi&&(!$('#sm').checked||i.qty>1)&&(!$('#sw').checked||i.wish)});
-  $('#sr').innerHTML=`<p>${r.length}件</p>`+r.map(i=>`<p>${esc(i.name)} <small>${esc(i.work)} ${esc(i.price)}</small></p>`).join('')}
-function pkCustom(){sheet(`<h2>カスタム項目</h2><p class="sub">項目名を1行に1つ(10個まで)</p><textarea id="cf" rows="4">${esc(cfGet().join('\n'))}</textarea>${pbtn('項目を保存','pkCfSave()')}<h2>値を入力するグッズ</h2>${goods().map(i=>`<button class="rb" onclick="pkCfEdit('${esc(i.id)}')"><span>${esc(i.name)}</span></button>`).join('')}`)}
-function pkCfSave(){try{localStorage.setItem('colulu-custom',JSON.stringify([...new Set($('#cf').value.split('\n').map(x=>x.trim().slice(0,20)).filter(Boolean))].slice(0,10)));toast('保存しました')}catch(e){toast('保存できません')}}
-function pkCfEdit(id){const i=goods().find(x=>x.id===id),f=cfGet();if(!f.length)return toast('先に項目を保存してください');
-  sheet(`<h2>${esc(i.name)}</h2>${f.map((n,k)=>`<label class="f">${esc(n)}</label><input type="text" class="cv" data-k="${k}" value="${esc(i.custom?.[n]||'')}">`).join('')}<button class="pri" id="cfs">保存</button>`);
-  $('#cfs').onclick=()=>{i.custom={...i.custom};document.querySelectorAll('.cv').forEach(c=>i.custom[f[c.dataset.k]]=c.value.trim());put(i);toast('保存しました');pkCustom()}}
 function saveFile(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
-function pkCsv(){const f=cfGet(),q=v=>{v=String(v??'');if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
-  const rows=[['タイトル','作品名','キャラクター','種類','入手先','発売時期','定価','サイズ','個数','購入予定','メモ',...f],...goods().map(i=>[i.name,i.work,i.chara,i.genre,i.shop,i.period,i.price,i.size,i.qty,i.wish?'はい':'',i.memo,...f.map(n=>i.custom?.[n])])];
-  saveFile('colulu.csv','\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv');toast('CSVを作りました')}
-function pkStats(){const g=goods(),top=k=>{const m={};g.forEach(i=>{const n=i[k]||'未入力';m[n]=(m[n]||0)+(+i.qty||1)});const a=Object.entries(m).sort((x,y)=>y[1]-x[1]).slice(0,5);return a.map(([n,c])=>`<p>${esc(n)} ${c}個<br><span style="display:block;height:8px;border-radius:9px;background:var(--pk);width:${c/a[0][1]*100}%"></span></p>`).join('')};
-  sheet(`<h2>統計・分析</h2><p>${g.length}種類 / ${g.reduce((a,i)=>a+(+i.qty||1),0)}個<br>定価の合計:約${g.reduce((a,i)=>a+yen(i.price)*(+i.qty||1),0).toLocaleString()}円</p><h2>作品別</h2>${top('work')}<h2>キャラクター別</h2>${top('chara')}<h2>種類別</h2>${top('genre')}`)}
+function packOpen(){if(!ent('pack'))return sheet(`<h2>便利機能</h2><p>便利機能パック(月額600円)で使えます。</p>${pbtn('プランを見る(デモ)','payOpen()')}`);
+  sheet(`<h2>便利機能</h2>${pbtn('集め具合・持っていない一覧','pkMiss()')}${pbtn('予約・発売日の管理',"pkList('sched')")}${pbtn('出費の記録',"pkList('spend')")}${pbtn('交換・譲渡の管理','pkTrade()')}`)}
+const lsGet=(k,d)=>{try{return JSON.parse(localStorage.getItem('colulu-'+k))||d}catch(e){return d}};
+const lsSet=(k,v)=>{try{localStorage.setItem('colulu-'+k,JSON.stringify(v));return true}catch(e){toast('保存できませんでした');return false}};
+BK_SET.push('colulu-sched','colulu-spend','colulu-budget','colulu-trade');
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const daysTo=d=>Math.round((Date.parse(d)-Date.parse(today()))/864e5);
+function pkMiss(){const a=ckLive(),rate=l=>{const h=l.filter(i=>i.own).length;return `${h}/${l.length}(${l.length?Math.round(h/l.length*100):0}%)`};
+  const groups=cfolders.filter(f=>!f.del).map(f=>[f.name,a.filter(i=>(i.folders||[]).includes(f.id))]).filter(g=>g[1].length);
+  sheet(`<h2>集め具合</h2><p class="sub">チェッカーの「持ってる・持ってない」から計算します。</p><p><b>全体 ${rate(a)}</b></p>${groups.map(([n,l])=>`<p>${esc(n)} ${rate(l)}</p>`).join('')}<h2>持っていない一覧</h2>${a.filter(i=>!i.own).map(i=>`<p>${esc(ckName(i))}</p>`).join('')||'<p>ありません。</p>'}`)}
+const PKL={sched:['予約・発売日の管理',[['date','date','日付'],['kind','select','種類'],['title','text','内容']]],spend:['出費の記録',[['date','date','日付'],['oshi','text','推し・作品'],['title','text','買ったもの'],['amt','number','金額(円)']]]};
+function pkList(k){const [name,f]=PKL[k],a=lsGet(k,[]).sort((x,y)=>k==='sched'?x.date.localeCompare(y.date):y.date.localeCompare(x.date));
+  let head='';if(k==='spend'){const m=today().slice(0,7),month=a.filter(x=>x.date.startsWith(m)),sum=month.reduce((s,x)=>s+(+x.amt||0),0),b=+lsGet('budget',0),by={};month.forEach(x=>by[x.oshi||'未入力']=(by[x.oshi||'未入力']||0)+(+x.amt||0));
+    head=`<p><b>今月 ${sum.toLocaleString()}円</b>${b?` / 予算 ${b.toLocaleString()}円(${sum>b?'超過 '+(sum-b).toLocaleString():'残り '+(b-sum).toLocaleString()}円)`:''}</p>${Object.entries(by).map(([n,v])=>`<p class="sub">${esc(n)} ${v.toLocaleString()}円</p>`).join('')}<input type="number" min="0" placeholder="月の予算(円)" value="${b||''}" onchange="lsSet('budget',+this.value||0);pkList('spend')">`}
+  sheet(`<h2>${name}</h2>${head}${f.map(([id,t,l])=>`<label class="f" for="p_${id}">${l}</label>`+(t==='select'?`<select id="p_${id}"><option>発売日</option><option>予約締切</option><option>受け取り</option></select>`:`<input type="${t}" id="p_${id}" maxlength="50" value="${id==='date'?today():''}">`)).join('')}${pbtn('追加',`pkAdd('${k}')`)}${a.map(x=>`<div class="mycard"><b>${esc(x.title)}</b><p class="sub">${esc(x.date)} ${k==='sched'?esc(x.kind)+' / '+(daysTo(x.date)<0?'終了':'あと'+daysTo(x.date)+'日'):esc(x.oshi)+' / '+(+x.amt||0).toLocaleString()+'円'}</p><button class="sm" onclick="pkDel('${k}','${esc(x.id)}')">削除</button></div>`).join('')}`)}
+function pkAdd(k){const x={id:uid()};for(const [id] of PKL[k][1])x[id]=$('#p_'+id).value.trim();if(!x.date||!x.title)return toast('日付と内容を入力してください');if(lsSet(k,[...lsGet(k,[]),x]))pkList(k)}
+function pkDel(k,id){confirmDlg('削除しますか？',()=>{lsSet(k,lsGet(k,[]).filter(x=>x.id!==id));pkList(k)},'削除',1)}
+function pkTrade(){const t=lsGet('trade',{give:'',want:''}),extra=live().filter(i=>i.kind!=='chk'&&i.qty>1).map(i=>`${i.name} ×${i.qty-1}`).join('\n');
+  sheet(`<h2>交換・譲渡の管理</h2><label class="f" for="tg">譲れるもの</label><textarea id="tg" rows="5" maxlength="400">${esc(t.give||extra)}</textarea><p class="sub">最初は、2個以上持っているグッズの余りが入ります。</p><label class="f" for="tw">欲しいもの</label><textarea id="tw" rows="5" maxlength="400">${esc(t.want)}</textarea>${pbtn('保存','pkTrSave()')}<h2>フレンドに送る</h2>${FS.l.friends.map(f=>`<button class="rb" onclick="pkTrSend('${esc(f.uid)}')"><span>${esc(f.name)}</span><small>›</small></button>`).join('')||'<p class="sub">ログインして、フレンドができると送れます。</p>'}`)}
+function pkTrSave(){return lsSet('trade',{give:$('#tg').value.trim(),want:$('#tw').value.trim()})&&(toast('保存しました'),true)}
+function pkTrSend(u){if(!pkTrSave())return;const t=lsGet('trade',{}),msg=`【譲】\n${t.give||'なし'}\n【求】\n${t.want||'なし'}`;confirmDlg('この内容をチャットで送りますか？',()=>{closeS();chOpen(u);chPost('text',msg)},'送る')}
+setTimeout(()=>{if(!ent('pack'))return;const n=lsGet('sched',[]).filter(x=>{const d=daysTo(x.date);return d>=0&&d<=3});if(n.length)toast('3日以内の予定が'+n.length+'件あります')},1500);
 /* 買い切りテーマ */
 const PTH={t1:{bg:'#0f1230',bg2:'#27205c',card:'#1d2150',tx:'#eef0ff',sub:'#aab0e0',pk:'#9db4ff',ln:'#39408a',on:'#0f1230'},t2:{bg:'#fff5f8',bg2:'#ffd9e8',card:'#fff',tx:'#5b2f45',sub:'#a26e86',pk:'#e0528b',ln:'#ffc4da',on:'#fff'},t3:{bg:'#10231f',bg2:'#1d4a40',card:'#173a32',tx:'#f4f1da',sub:'#bdd1bf',pk:'#e8c46a',ln:'#3c6b5d',on:'#10231f'}};
 const thGet=()=>{try{return localStorage.getItem('colulu-paidtheme')}catch(e){return null}};
