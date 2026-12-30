@@ -131,6 +131,8 @@ input[type=number]::placeholder{color:var(--sub);opacity:.75}
 .fr2{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:10px 12px;margin-top:8px}
 .fr2 .av{flex:none;width:38px;height:38px;border-radius:50%;background:var(--pk2);color:var(--ac);display:grid;place-items:center;font-weight:700}
 .fr2 .fm{flex:1;min-width:0}.fr2 .fm b{display:block;overflow-wrap:anywhere}.fr2 .fm small{color:var(--sub);font-size:12px}
+.frc{flex-wrap:wrap}.frc .fm small{display:block}.frc .fa{display:flex;flex-wrap:wrap;gap:8px;width:100%}.frc .fa .sm{flex:1 1 28%;justify-content:center;min-height:40px}.frc .fa .sm:not(.gh):not(.dg){flex-basis:40%}
+@media (min-width:720px){main:has(#fnick){max-width:720px}.frc{flex-wrap:nowrap}.frc .fa{width:auto;flex:none;flex-wrap:nowrap}.frc .fa .sm,.frc .fa .sm:not(.gh):not(.dg){flex:none}}
 .sm{flex:none;padding:9px 12px;border-radius:99px;background:var(--pk);color:var(--on);font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:4px}.sm.gh{background:var(--pk2);color:var(--tx);font-weight:400}.sm.dg{background:none;color:#e5484d;font-weight:400;border:1px solid #e5484d}.sm .ic{margin:0}
 .tg{flex:none;font-size:12px;color:var(--sub);padding:6px 10px;border-radius:99px;background:var(--pk2)}
 details.demo{margin-top:16px;background:var(--card);border-radius:14px;padding:10px 14px;font-size:13px}details.demo summary{cursor:pointer;color:var(--sub)}details.demo .row2{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
@@ -637,7 +639,7 @@ function frView(){
   const head=`<button class="bk" onclick="go('me')">‹ マイページ</button><h1>フレンド</h1>${z?.warn?`<p role="alert">運営からの警告:${esc(z.warn)}</p>`:''}${FS.err?`<p role="alert">${esc(FS.err)}</p>`:''}`;
   if(!FS.me)return head+`<div class="empty">${AU.user?'準備中です…':'フレンド機能は、Googleログインをすると使えます。'}</div><button class="pri" onclick="go('acc')">アカウントを開く</button>`;
   if(stop)return head+`<div class="empty">フレンドと共有の利用が停止されています(${z.until?z.until.toDate().toLocaleDateString('ja-JP')+'まで':'期限なし'})。<br>理由:${esc(z.reason)}<br>端末のグッズは、そのまま使えます。</div>`;
-  const row=(x,acts)=>`<div class="fr2">${av(x)}<div class="fm"><b>${esc(x.name)}</b><small>${x.code?fp(x.code):''}${x.last?' 最終ログイン '+x.last.toDate().toLocaleDateString('ja-JP'):''}</small></div>${acts}</div>`;
+  const row=(x,acts)=>`<div class="fr2 frc">${av(x)}<div class="fm"><b>${esc(x.name)}</b>${x.code?`<small>ID ${fp(x.code)}</small>`:''}${x.last?`<small>最終ログイン ${x.last.toDate().toLocaleDateString('ja-JP')}</small>`:''}</div><div class="fa">${acts}</div></div>`;
   const btn=(label,act,k,i,c='')=>`<button class="sm ${c}" onclick="frAct('${act}','${k}',${i})">${label}</button>`;
   const sec=(t,a,f)=>`<h2>${t}(${a.length})</h2>${a.map(f).join('')||'<p class="sub">ありません。</p>'}`;
   const r=FS.res;
@@ -844,7 +846,7 @@ function ckTrashF(id){const f=ckBy(id);if(!f)return;const n=spDescAll('c',id).le
   sheet(`<h2 style="margin-top:0">${ic('folder',20)} ${esc(f.name)}</h2><p class="sub">ゴミ箱の中のチェッカーのフォルダです。</p><div class="kv"><small>元の場所</small><div>${esc(ckCrumb(f.parent)||'チェッカー直下')}</div></div><div class="kv"><small>中のフォルダ</small><div>${n}個</div></div><div class="kv"><small>入っていた項目</small><div>${m}件(項目自体は消えていません)</div></div>${pn}<button class="pri" onclick="restoreFolder('c','${id}')">元に戻す(復元)</button><button class="pri danger" style="border:1px solid #d6456b" onclick="ckAskPermF('${id}')">完全に削除する</button>`)}
 function ckAskPermF(id){confirmDlg('このフォルダを完全に削除しますか？<br><small>元に戻せません。入っていた項目自体は消えません。</small>',()=>{permFolder('c',id);closeS();render()},'完了',1)}
 const ckRestoreF=id=>restoreFolder('c',id);
-const APP_VER='v1.40(12/29 戻る・ホーム)';
+const APP_VER='v1.41(12/30 フレンド画面を見やすく)';
 /* ---- アイコン ---- */
 const IP={
 home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
