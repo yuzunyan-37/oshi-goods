@@ -601,7 +601,7 @@ function authView(){
   if(AU.st==='unsupported')return head+`<div class="empty">Googleログインは、公開版(GitHub)のアプリで使えます。</div>`;
   if(AU.st==='loading')return head+`<div class="empty">読み込み中です…</div>`;
   if(AU.st==='error')return head+`<div class="empty">ログインの準備ができませんでした。通信を確認して、ページを再読み込みしてください。</div>`;
-  if(AU.user)return head+`<div class="empty" style="text-align:left;overflow-wrap:anywhere"><b>ログイン中</b><br>${esc(AU.user.displayName||'')}<br>${esc(AU.user.email||'')}</div><button class="pri" onclick="authLogout()">ログアウト</button>${msg}${note}`;
+  if(AU.user)return head+`<div class="empty" style="text-align:left;overflow-wrap:anywhere"><b>ログイン中</b><br>${esc(AU.user.displayName||'')}<br>${esc(AU.user.email||'')}</div><button class="pri" onclick="authLogout()">ログアウト</button><button class="sm dg" style="margin-top:28px" onclick="delOpen()">アカウントを削除</button>${msg}${note}`;
   return head+`<button class="pri" onclick="authLogin()" ${AU.busy?'disabled':''}>${AU.busy?'ログイン画面を開いています…':'Googleアカウントでログイン'}</button>${msg}${note}`}
 /* ---- フレンド・ブロック(Firestore)。端末のグッズには触れない ---- */
 let FS={me:null,l:{incoming:[],outgoing:[],friends:[]},blocks:[],out:[],inn:[],log:[],res:undefined,q:'',err:'',san:null},F=null,D=null,subs=[],frGen=0;
@@ -848,7 +848,7 @@ function ckTrashF(id){const f=ckBy(id);if(!f)return;const n=spDescAll('c',id).le
   sheet(`<h2 style="margin-top:0">${ic('folder',20)} ${esc(f.name)}</h2><p class="sub">ゴミ箱の中のチェッカーのフォルダです。</p><div class="kv"><small>元の場所</small><div>${esc(ckCrumb(f.parent)||'チェッカー直下')}</div></div><div class="kv"><small>中のフォルダ</small><div>${n}個</div></div><div class="kv"><small>入っていた項目</small><div>${m}件(項目自体は消えていません)</div></div>${pn}<button class="pri" onclick="restoreFolder('c','${id}')">元に戻す(復元)</button><button class="pri danger" style="border:1px solid #d6456b" onclick="ckAskPermF('${id}')">完全に削除する</button>`)}
 function ckAskPermF(id){confirmDlg('このフォルダを完全に削除しますか？<br><small>元に戻せません。入っていた項目自体は消えません。</small>',()=>{permFolder('c',id);closeS();render()},'完了',1)}
 const ckRestoreF=id=>restoreFolder('c',id);
-const APP_VER='v1.45(12/30 ホーム画面に追加)';
+const APP_VER='v1.46(12/31 アカウント削除)';
 /* ---- アイコン ---- */
 const IP={
 home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
@@ -1240,5 +1240,39 @@ const rmRender=render;render=function(){rmRender();
   const last=bkNum('colulu-last-backup');
   if(Date.now()<bkNum('colulu-backup-snooze')||(last&&Date.now()-last<30*BKDAY))return;
   $('#m').insertAdjacentHTML('afterbegin',`<div class="mycard" style="margin:0 0 12px" role="status"><b>バックアップのお知らせ</b><p class="sub">${last?'前回のバックアップから'+Math.floor((Date.now()-last)/BKDAY)+'日たちました。':'この端末には、まだバックアップの記録がありません。'}</p><button class="sm" onclick="bkOpen()">バックアップする</button> <button class="sm gh" onclick="bkLater()">あとで(7日後)</button></div>`)};
+/* ---- アカウント削除(端末のグッズには触れない) ---- */
+function delOpen(){sheet(`<h2>アカウントを削除</h2><p>クラウドのプロフィール、フレンド、共有、自分が送ったチャット、ログイン情報を削除します。自分が作ったグループは解散します。<b>元に戻せません。</b></p><p class="sub">この端末のグッズ・フォルダは残ります。通報の記録と操作履歴は残ります。</p><label style="display:block;margin:14px 0"><input type="checkbox" id="delok"> 内容を確認しました</label><button class="pri" id="delgo" onclick="delRun()">もう一度ログインして削除する</button><p id="delmsg" role="status"></p>`)}
+let delBusy=false;
+async function delRun(){
+  const say=t=>{const e=$('#delmsg');if(e)e.textContent=t};
+  if(delBusy)return;if(!$('#delok').checked)return say('確認のチェックを入れてください。');
+  delBusy=true;let started=false;
+  try{
+    const user=AU.auth.currentUser,u=user.uid,p=new AU.m.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
+    await AU.m.reauthenticateWithPopup(user,p);await user.getIdToken(true);
+    say('確認しています…');
+    const san=await F.getDoc(ref('sanctions',u)),x=san.exists()&&san.data();
+    if(x&&x.status==='suspended'&&(!x.until||x.until.toMillis()>Date.now()))return say('利用停止中は削除できません。お問い合わせから連絡してください。');
+    if((await F.getDoc(ref('admins',u))).exists())return say('管理者のアカウントは削除できません。');
+    started=true;frGen++;subs.forEach(f=>f());subs=[];
+    say('削除しています。画面を閉じないでください…');
+    const col=(...a)=>F.collection(D,...a),find=async(c,k,op)=>(await F.getDocs(F.query(col(c),F.where(k,op,u)))).docs;
+    const wipe=async(c,id)=>{for(const m of (await F.getDocs(F.query(col(c,id,'messages'),F.where('from','==',u)))).docs){const d=m.data();if(d.deleted)continue;
+      if(d.type==='img')await F.deleteDoc(F.doc(D,c,id,'images',m.id));
+      await F.updateDoc(m.ref,{text:'',deleted:true})}};
+    for(const c of await find('chats','users','array-contains')){await wipe('chats',c.id);if(c.data().lastFrom===u)await F.updateDoc(c.ref,{last:'削除しました'})}
+    for(const g of await find('groups','members','array-contains')){await wipe('groups',g.id);const d=g.data();
+      if(d.owner===u)await F.deleteDoc(g.ref);else await F.updateDoc(g.ref,{members:d.members.filter(m=>m!==u),['info.'+u]:F.deleteField()})}
+    for(const d of (await F.getDocs(col('sharedItems',u,'goods'))).docs)await F.deleteDoc(d.ref);
+    for(const [c,k,op] of [['shares','owner','=='],['shares','viewer','=='],['blocks','by','=='],['pairs','users','array-contains']])
+      for(const d of await find(c,k,op))await F.deleteDoc(d.ref);
+    const me=await F.getDoc(ref('users',u));
+    if(me.exists()){const b=F.writeBatch(D);b.delete(ref('codes',me.data().code));b.delete(ref('users',u));await b.commit()}
+    await AU.m.deleteUser(user);
+    try{localStorage.removeItem('colulu-demo-pay:'+u)}catch(e){}
+    say('アカウントを削除しました。');$('#delgo').remove();
+  }catch(e){say((started?'途中で失敗しました。もう一度押すと続きから削除します。':'削除を始められませんでした。何も削除していません。')+'('+((e&&e.code)||'不明')+')')}
+  finally{delBusy=false}
+}
 authInit();
 </script></body></html>
