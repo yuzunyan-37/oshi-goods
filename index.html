@@ -245,7 +245,7 @@ document.addEventListener('scroll',()=>clearTimeout(lpT),true);
 function folderDlg(ids,title,note,reg){fdIds=ids;fdTitle=title||'フォルダに追加・移動';fdNote=note||'';fdReg=!!reg;fdOpen()}
 const fdItems=()=>fdIds.map(id=>rp&&rp.id===id?rp:items.find(x=>x.id===id)).filter(Boolean);
 function commitRp(){if(!rp)return;const i=rp;rp=null;rpF=null;delete i._p;items.unshift(i);put(i)}
-function fdHTML(){const its=fdItems();return flat().map(({f,d})=>{const n=its.filter(i=>inF(i,f.id)).length,st=n&&n===its.length?'on':n?'mid':'';return `<button class="fr" style="padding-left:${12+d*18}px" onclick="fdTog('${f.id}')"><span class="cb ${st}">${st==='on'?ic('check',14):st==='mid'?'−':''}</span><span>${esc(f.name)}</span></button>`}).join('')}
+function fdHTML(){const its=fdItems();return flat().map(({f,d})=>{const n=its.filter(i=>inF(i,f.id)).length,st=n&&n===its.length?'on':n?'mid':'';return `<button class="fr" style="margin-left:${d*18}px;width:calc(100% - ${d*18}px)" onclick="fdTog('${f.id}')"><span class="cb ${st}">${st==='on'?ic('check',14):st==='mid'?'−':''}</span><span>${d?'└ ':''}${esc(f.name)}</span></button>`}).join('')}
 function fdOpen(){sheet(`<h2 style="margin-top:0">${esc(fdTitle)}</h2><p class="sub">${fdNote}チェックを付けるとフォルダに入り、外すとフォルダから出ます。グッズ自体は消えません。(${fdItems().length}件)</p><div id="fdl" class="fdl">${fdHTML()}</div><p class="sub" id="fdn" style="margin-top:8px"></p><button class="pri ghost" onclick="fnSheet('fd')">${ic('folderplus',18)} 新しくフォルダを作成する</button><button class="pri ghost" onclick="fdAuto()">${ic('wand',18)} 入力した情報から自動でまとめる</button><button class="pri" onclick="fdDone()">完了</button>`)}
 function fdTog(fid){const its=fdItems(),all=its.length&&its.every(i=>inF(i,fid));its.forEach(i=>{const a=i.folders||[];i.folders=all?a.filter(x=>x!==fid):[...new Set([...a,fid])];put(i)});const L=$('#fdl');if(L){const y=L.scrollTop;L.innerHTML=fdHTML();L.scrollTop=y}}
 function fdDone(){commitRp();fdReg=false;closeS();selMode=false;sel.clear();render()}
@@ -784,7 +784,7 @@ function ckFnSheet(){sheet(`<h2 style="margin-top:0">新しいフォルダ</h2><
 function ckNextUntitled(){const u=new Set(cfolders.map(f=>(String(f.name).match(/^タイトル無しフォルダ(\d+)$/)||[])[1]).filter(Boolean).map(Number));let n=1;while(u.has(n))n++;return 'タイトル無しフォルダ'+n}
 function ckMake(mode){const n=($('#ckfn').value||'').trim()||ckNextUntitled(),id=uid();cfolders.push({id,name:n,parent:ckCurFolder()[0]||null,at:Date.now()});ckSaveF();if(mode==='fd'){ckIdsItems().forEach(i=>{i.folders=[...new Set([...(i.folders||[]),id])];put(i)});ckFdOpen()}else{closeS();ckRender()}}
 const ckIdsItems=()=>ckIds.map(id=>checks.find(x=>x.id===id)).filter(Boolean);
-function ckFdHTML(){const its=ckIdsItems();return ckFlat().map(({f,d})=>{const n=its.filter(i=>ckIn(i,f.id)).length,st=n&&n===its.length?'on':n?'mid':'';return `<button class="fr" style="padding-left:${12+d*18}px" onclick="ckFdTog('${f.id}')"><span class="cb ${st}">${st==='on'?ic('check',14):st==='mid'?'−':''}</span><span>${esc(f.name)}</span></button>`}).join('')||'<p class="sub">まだフォルダがありません。下のボタンで作れます。</p>'}
+function ckFdHTML(){const its=ckIdsItems();return ckFlat().map(({f,d})=>{const n=its.filter(i=>ckIn(i,f.id)).length,st=n&&n===its.length?'on':n?'mid':'';return `<button class="fr" style="margin-left:${d*18}px;width:calc(100% - ${d*18}px)" onclick="ckFdTog('${f.id}')"><span class="cb ${st}">${st==='on'?ic('check',14):st==='mid'?'−':''}</span><span>${d?'└ ':''}${esc(f.name)}</span></button>`}).join('')||'<p class="sub">まだフォルダがありません。下のボタンで作れます。</p>'}
 function ckFd(ids){ckIds=ids;ckFdOpen()}
 function ckFdOpen(){sheet(`<h2 style="margin-top:0">フォルダに追加・移動</h2><p class="sub">チェックを付けるとフォルダに入り、外すとフォルダから出ます。項目自体は消えません。(${ckIdsItems().length}件)</p><div id="ckfdl" class="fdl">${ckFdHTML()}</div><button class="pri ghost" onclick="ckFdNew()">${ic('folderplus',18)} 新しくフォルダを作成する</button><button class="pri" onclick="ckFdDone()">完了</button>`)}
 function ckFdNew(){sheet(`<h2 style="margin-top:0">新しいフォルダ</h2><label class="f fl" for="ckfn"><span>フォルダ名</span><span id="c-ckfn">0/50</span></label><textarea id="ckfn" class="ta" rows="1" maxlength="50" placeholder="空でも作成できます" oninput="ag(this)" onkeydown="if(event.key==='Enter')event.preventDefault()"></textarea><button class="pri" onclick="ckMake('fd')">作成して追加</button><button class="pri ghost" onclick="ckFdOpen()">キャンセル</button>`)}
@@ -848,7 +848,7 @@ function ckTrashF(id){const f=ckBy(id);if(!f)return;const n=spDescAll('c',id).le
   sheet(`<h2 style="margin-top:0">${ic('folder',20)} ${esc(f.name)}</h2><p class="sub">ゴミ箱の中のチェッカーのフォルダです。</p><div class="kv"><small>元の場所</small><div>${esc(ckCrumb(f.parent)||'チェッカー直下')}</div></div><div class="kv"><small>中のフォルダ</small><div>${n}個</div></div><div class="kv"><small>入っていた項目</small><div>${m}件(項目自体は消えていません)</div></div>${pn}<button class="pri" onclick="restoreFolder('c','${id}')">元に戻す(復元)</button><button class="pri danger" style="border:1px solid #d6456b" onclick="ckAskPermF('${id}')">完全に削除する</button>`)}
 function ckAskPermF(id){confirmDlg('このフォルダを完全に削除しますか？<br><small>元に戻せません。入っていた項目自体は消えません。</small>',()=>{permFolder('c',id);closeS();render()},'完了',1)}
 const ckRestoreF=id=>restoreFolder('c',id);
-const APP_VER='v1.47(12/31 削除後のグループ表示)';
+const APP_VER='v1.48(1/1 フォルダ選択の見た目)';
 /* ---- アイコン ---- */
 const IP={
 home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
