@@ -848,7 +848,7 @@ function ckTrashF(id){const f=ckBy(id);if(!f)return;const n=spDescAll('c',id).le
   sheet(`<h2 style="margin-top:0">${ic('folder',20)} ${esc(f.name)}</h2><p class="sub">ゴミ箱の中のチェッカーのフォルダです。</p><div class="kv"><small>元の場所</small><div>${esc(ckCrumb(f.parent)||'チェッカー直下')}</div></div><div class="kv"><small>中のフォルダ</small><div>${n}個</div></div><div class="kv"><small>入っていた項目</small><div>${m}件(項目自体は消えていません)</div></div>${pn}<button class="pri" onclick="restoreFolder('c','${id}')">元に戻す(復元)</button><button class="pri danger" style="border:1px solid #d6456b" onclick="ckAskPermF('${id}')">完全に削除する</button>`)}
 function ckAskPermF(id){confirmDlg('このフォルダを完全に削除しますか？<br><small>元に戻せません。入っていた項目自体は消えません。</small>',()=>{permFolder('c',id);closeS();render()},'完了',1)}
 const ckRestoreF=id=>restoreFolder('c',id);
-const APP_VER='v1.48(1/1 フォルダ選択の見た目)';
+const APP_VER='v1.49(1/1 共有グッズをホームに表示)';
 /* ---- アイコン ---- */
 const IP={
 home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
@@ -1275,5 +1275,27 @@ async function delRun(){
   }catch(e){say((started?'途中で失敗しました。もう一度押すと続きから削除します。':'削除を始められませんでした。何も削除していません。')+'('+((e&&e.code)||'不明')+')')}
   finally{delBusy=false}
 }
+/* ---- 共有されたグッズをホームに表示(閲覧のみ・端末には保存しない) ---- */
+const inG={},inSub={};
+function shSync(){
+  const want={};
+  if(F&&D&&FS.me)for(const s of FS.inn)if(liveShare(s,s.owner))for(const id of s.items)want[s.owner+'|'+id]=[s.owner,id];
+  let gone=false;
+  for(const k in inSub)if(!want[k]){inSub[k]();delete inSub[k];if(inG[k]){delete inG[k];gone=true;if($('#shd')?.dataset.k===k)closeS()}}
+  for(const k in want)if(!inSub[k])inSub[k]=F.onSnapshot(gref(...want[k]),d=>{if(d.exists())inG[k]=d.data();else delete inG[k];shDraw(k)},()=>{delete inG[k];shDraw(k)});
+  if(gone&&view==='home')render()}
+function shDraw(k){if(view==='home')render();if($('#shd')?.dataset.k===k){if(inG[k])$('#shd').innerHTML=shBody(k);else closeS()}}
+function shBody(k){const i=inG[k],o=k.split('|')[0];
+  return `<p class="sub">情報管理者:${esc(friendOf(o)?.name||'')}(閲覧のみ)</p>${okImg(i.img)?`<img class="pv" src="${okImg(i.img)}" alt="">`:''}<h2>${esc(i.name)}</h2>${[['作品名',i.work],['キャラクター名',i.chara],['種類',i.genre],['発売時期',i.period],['サイズ',i.size],['個数','×'+(Number(i.qty)||1)+(i.wish?'(購入予定)':'')]].filter(x=>x[1]).map(x=>`<div class="kv"><small>${x[0]}</small><div>${esc(x[1])}</div></div>`).join('')}<button class="pri" onclick="shTake()">自分用にコピー</button>`}
+function shView1(k){if(inG[k])sheet(`<div id="shd" data-k="${esc(k)}">${shBody(k)}</div>`)}
+function shTake(){const k=$('#shd')?.dataset.k;if(inG[k]){seen=[inG[k]];shCopy(0)}}
+const tag=t=>`<span style="display:block;width:max-content;margin:4px auto 0;padding:1px 10px;border:1px solid currentColor;border-radius:99px;font-size:11px">${t}</span>`;
+const tagCard=card;card=function(i,c){const h=tagCard(i,c);return i.copied?h.replace(/<\/button>$/,tag('コピー')+'</button>'):h};
+const inRender=render;render=function(){inRender();
+  if(view!=='home')return;const ks=Object.keys(inG);if(!ks.length)return;
+  const h=[...document.querySelectorAll('#m h2')].find(e=>e.textContent==='最近登録したグッズ');if(!h)return;
+  let row=h.nextElementSibling;if(!row||!row.classList.contains('row')){row?.remove();h.insertAdjacentHTML('afterend','<div class="row"></div>');row=h.nextElementSibling}
+  row.insertAdjacentHTML('afterbegin',ks.map(k=>{const i=inG[k];return `<button class="gc" data-sh="${esc(k)}" onclick="shView1(this.dataset.sh)"><div class="ph">${okImg(i.img)?`<img src="${okImg(i.img)}" alt="">`:ic('gift',34)}</div><b>${esc(i.name)}</b><small>${esc(i.work)||'作品名なし'}</small>${tag('共有 ×'+(Number(i.qty)||1))}</button>`}).join(''))};
+setInterval(shSync,1500);
 authInit();
 </script></body></html>
