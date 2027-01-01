@@ -848,7 +848,7 @@ function ckTrashF(id){const f=ckBy(id);if(!f)return;const n=spDescAll('c',id).le
   sheet(`<h2 style="margin-top:0">${ic('folder',20)} ${esc(f.name)}</h2><p class="sub">ゴミ箱の中のチェッカーのフォルダです。</p><div class="kv"><small>元の場所</small><div>${esc(ckCrumb(f.parent)||'チェッカー直下')}</div></div><div class="kv"><small>中のフォルダ</small><div>${n}個</div></div><div class="kv"><small>入っていた項目</small><div>${m}件(項目自体は消えていません)</div></div>${pn}<button class="pri" onclick="restoreFolder('c','${id}')">元に戻す(復元)</button><button class="pri danger" style="border:1px solid #d6456b" onclick="ckAskPermF('${id}')">完全に削除する</button>`)}
 function ckAskPermF(id){confirmDlg('このフォルダを完全に削除しますか？<br><small>元に戻せません。入っていた項目自体は消えません。</small>',()=>{permFolder('c',id);closeS();render()},'完了',1)}
 const ckRestoreF=id=>restoreFolder('c',id);
-const APP_VER='v1.46(12/31 アカウント削除)';
+const APP_VER='v1.47(12/31 削除後のグループ表示)';
 /* ---- アイコン ---- */
 const IP={
 home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
@@ -1262,7 +1262,8 @@ async function delRun(){
       await F.updateDoc(m.ref,{text:'',deleted:true})}};
     for(const c of await find('chats','users','array-contains')){await wipe('chats',c.id);if(c.data().lastFrom===u)await F.updateDoc(c.ref,{last:'削除しました'})}
     for(const g of await find('groups','members','array-contains')){await wipe('groups',g.id);const d=g.data();
-      if(d.owner===u)await F.deleteDoc(g.ref);else await F.updateDoc(g.ref,{members:d.members.filter(m=>m!==u),['info.'+u]:F.deleteField()})}
+      if(d.owner===u)await F.deleteDoc(g.ref);else{if(d.lastFrom===u)await F.updateDoc(g.ref,{last:'削除しました'});
+        await F.updateDoc(g.ref,{members:d.members.filter(m=>m!==u),['info.'+u]:F.deleteField()})}}
     for(const d of (await F.getDocs(col('sharedItems',u,'goods'))).docs)await F.deleteDoc(d.ref);
     for(const [c,k,op] of [['shares','owner','=='],['shares','viewer','=='],['blocks','by','=='],['pairs','users','array-contains']])
       for(const d of await find(c,k,op))await F.deleteDoc(d.ref);
